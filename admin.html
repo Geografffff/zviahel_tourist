@@ -390,6 +390,10 @@ const VIDEOS = F("videos", "Відео", "videos", {
   preview: true, rows: 3,
   help: "Посилання на YouTube або Vimeo — по одному в рядку, до " + MAX.videos + " відео. На сайті з’явиться плеєр."
 });
+const FACEBOOK_POST = F("facebook", "Репост із Facebook", "facebook", {
+  full: true,
+  help: "Адреса публічного допису чи відео: відкрийте допис на комп’ютері, клікніть на його дату й скопіюйте адресу з рядка браузера. Посилання «Поділитися» та fb.watch не підходять."
+});
 const ORDER = F("order", "Порядок показу", "number", { help: "Менше число — вище в списку. Порожньо — наприкінці." });
 const PUBLISHED = F("published", "Опубліковано на сайті", "checkbox", { help: "Вимкнено — це чернетка, відвідувачі її не бачать." });
 
@@ -495,6 +499,7 @@ const SECTIONS = {
       ...PHOTOS,
       F("summary", "Короткий опис", "textarea", { required: true, rows: 3 }),
       F("body", "Повний текст", "textarea", { rows: 10, help: "Абзаци розділяйте порожнім рядком." }),
+      FACEBOOK_POST,
       VIDEOS,
       F("link", "Посилання на зовнішній матеріал", "url", { full: true }),
       PUBLISHED
@@ -584,6 +589,14 @@ function button(className, label, iconName, extra = {}) {
   return node;
 }
 
+// Адреси картинок, які соцмережі видають тимчасово (підписані посилання з терміном дії)
+function isTemporaryImage(value) {
+  try {
+    const host = new URL(value).hostname.toLowerCase();
+    return /(^|\.)(fbcdn\.net|fbsbx\.com|cdninstagram\.com|facebook\.com|fb\.com)$/.test(host);
+  } catch { return false; }
+}
+
 function isHttps(value) {
   try { return new URL(value).protocol === "https:"; } catch { return false; }
 }
@@ -620,6 +633,71 @@ function parseVideo(value) {
     return { provider: "vimeo", label: "Vimeo", id: parts[at], key: "vimeo:" + parts[at], thumb: "" };
   }
   return null;
+}
+
+/* Розбір посилання на допис Facebook — та сама логіка, що й у site.js.
+   Повертає { kind, url } з чистою адресою (без трекінгових параметрів) або null. */
+const FB_HOSTS = new Set(["facebook.com", "fb.com"]);
+const FB_NAME = "[^/\\s]+";
+
+function parseFacebook(value) {
+  let url;
+  try { url = new URL(text(value)); } catch { return null; }
+  if (url.protocol !== "https:" || url.username || url.password) return null;
+
+  const host = url.hostname.toLowerCase().replace(/^(www|m|mbasic|web|touch)\./, "");
+  if (!FB_HOSTS.has(host)) return null;
+
+  const path = url.pathname.replace(/\/{2,}/g, "/").replace(/\/+$/, "");
+  const param = name => (url.searchParams.get(name) || "").trim();
+  const ID = /^[A-Za-z0-9_-]{5,120}$/;
+  const make = (kind, clean) => ({ kind, url: "https://www.facebook.com" + clean });
+  let m;
+
+  m = path.match(new RegExp("^/(" + FB_NAME + ")/posts/([^/]+)$"));
+  if (m && m[1] !== "groups" && ID.test(m[2])) return make("post", "/" + m[1] + "/posts/" + m[2]);
+
+  m = path.match(new RegExp("^/groups/(" + FB_NAME + ")/(posts|permalink)/([^/]+)$"));
+  if (m && ID.test(m[3])) return make("post", "/groups/" + m[1] + "/" + m[2] + "/" + m[3]);
+
+  if (path === "/permalink.php" || path === "/story.php") {
+    const story = param("story_fbid") || param("fbid");
+    const owner = param("id");
+    if (ID.test(story) && /^[A-Za-z0-9_.-]{3,120}$/.test(owner)) {
+      return make("post", "/permalink.php?story_fbid=" + encodeURIComponent(story) + "&id=" + encodeURIComponent(owner));
+    }
+    return null;
+  }
+
+  if (path === "/photo.php" || path === "/photo") {
+    const fbid = param("fbid");
+    return /^\d{5,30}$/.test(fbid) ? make("post", "/photo.php?fbid=" + fbid) : null;
+  }
+  m = path.match(new RegExp("^/(" + FB_NAME + ")/photos/(.+)$"));
+  if (m && /^[A-Za-z0-9._%/-]{3,200}$/.test(m[2])) return make("post", "/" + m[1] + "/photos/" + m[2]);
+
+  m = path.match(new RegExp("^/(" + FB_NAME + ")/videos/((?:[^/]+/)?\\d{5,30})$"));
+  if (m) return make("video", "/" + m[1] + "/videos/" + m[2]);
+  if (path === "/watch" && /^\d{5,30}$/.test(param("v"))) return make("video", "/watch/?v=" + param("v"));
+  m = path.match(/^\/reel\/(\d{5,30})$/);
+  if (m) return make("video", "/reel/" + m[1]);
+
+  return null;
+}
+
+/* Чому посилання не підійшло — людською мовою (null, якщо підійшло) */
+function facebookProblem(value) {
+  const t = text(value);
+  if (!t || parseFacebook(t)) return null;
+  let url = null;
+  try { url = new URL(t); } catch { /* не посилання */ }
+  if (!url || url.protocol !== "https:") return "Потрібне повне посилання, що починається з https://";
+  const host = url.hostname.toLowerCase().replace(/^(www|m|mbasic|web|touch)\./, "");
+  if (host === "fb.watch" || (FB_HOSTS.has(host) && /^\/share\//.test(url.pathname))) {
+    return "Це коротке посилання «Поділитися» — його не можна вбудувати. Відкрийте допис у браузері на комп’ютері й скопіюйте адресу з адресного рядка (вона має містити /posts/, /videos/ чи /permalink.php).";
+  }
+  if (!FB_HOSTS.has(host)) return "Це не посилання на Facebook. Для YouTube і Vimeo використовуйте поле «Відео».";
+  return "Не схоже на посилання на окремий допис чи відео. Відкрийте сам допис (клікніть на його дату) і скопіюйте адресу з адресного рядка — це не адреса сторінки чи профілю.";
 }
 
 function parseDate(value) {
@@ -943,6 +1021,7 @@ function buildItem(cfg, record) {
   meta.push(photos ? "Фото: " + photos : "Без фото");
   const clips = Array.isArray(record.videos) ? record.videos.length : 0;
   if (clips) meta.push("Відео: " + clips);
+  if (parseFacebook(record.facebook)) meta.push("Репост Facebook");
   if (record.order !== undefined && record.order !== null && record.order !== "") meta.push("Порядок: " + record.order);
   main.appendChild(el("span", "meta", meta.join(" · ")));
 
@@ -1106,6 +1185,7 @@ function createControl(def, value) {
       input.type = def.type === "url" ? "url" : def.type === "email" ? "email" : "text";
       if (def.type === "number") input.inputMode = "numeric";
       if (def.type === "url") input.placeholder = "https://";
+      if (def.type === "facebook") input.placeholder = "https://www.facebook.com/…/posts/…";
       if (def.type === "datetext") input.placeholder = "31.10.2026";
       input.autocomplete = "off";
     }
@@ -1156,7 +1236,7 @@ function createControl(def, value) {
 
 function limitFor(def) {
   if (def.max) return def.max;
-  if (def.type === "url") return MAX.url;
+  if (def.type === "url" || def.type === "facebook") return MAX.url;
   if (def.type === "textarea") return MAX.long;
   if (def.type === "text" || def.type === "email" || def.type === "datetext") return MAX.short;
   return 0;
@@ -1179,6 +1259,12 @@ function refreshControl(control, { initial = false } = {}) {
     const value = text(input.value);
     control.warnNode.hidden = !value || !!parseDate(value);
     control.warnNode.textContent = "Дату не розпізнано: новина потрапить унизу списку. Напишіть, наприклад, 31.10.2026.";
+  }
+
+  if (def.type === "facebook") {
+    const problem = facebookProblem(input.value);
+    control.warnNode.hidden = !problem;
+    control.warnNode.textContent = problem || "";
   }
 
   if (def.type === "videos") {
@@ -1304,6 +1390,14 @@ function readForm(controls, { isNew }) {
       const number = Number(value.replace(",", "."));
       if (!Number.isFinite(number) || !Number.isInteger(number) || Math.abs(number) > 100000) fail(control, "Введіть ціле число, наприклад 1, 2, 10.");
       else data[name] = number;
+      return;
+    }
+
+    if (def.type === "facebook") {
+      if (!value) { data[name] = ""; return; }
+      const problem = facebookProblem(value);
+      if (problem) fail(control, problem);
+      else data[name] = parseFacebook(value).url;      // зберігаємо чисту адресу без трекінгових параметрів
       return;
     }
 
@@ -1447,6 +1541,18 @@ $("editorView").addEventListener("submit", async event => {
     setStatus("editorStatus", errors.length === 1 ? "Виправте одне поле." : "Виправте поля з помилками: " + errors.length + ".", "error");
     errors[0].control.input.focus();
     return;
+  }
+
+  // Посилання на фото з Facebook/Instagram тимчасові: через кілька днів вони перестають працювати
+  const temporary = [data.image, ...(Array.isArray(data.images) ? data.images : [])].filter(isTemporaryImage);
+  if (temporary.length) {
+    const goOn = await askConfirm({
+      title: "Фото з Facebook зникнуть",
+      message: "Посилань на фото з Facebook чи Instagram: " + temporary.length + ". Вони тимчасові: через кілька днів або тижнів соцмережа перестане їх віддавати, і замість фото на сайті буде заглушка. Краще завантажити фото на постійне місце (наприклад, у папку img у репозиторії сайту) і вставити нове посилання.",
+      ok: "Все одно зберегти",
+      cancel: "Повернутися до редагування"
+    });
+    if (!goOn) return;
   }
 
   state.saving = true;
