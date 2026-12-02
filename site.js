@@ -1,813 +1,1214 @@
-/* ==================================================
-   ЗВЯГЕЛЬ ТУРИСТИЧНИЙ — СПІЛЬНА ЛОГІКА САЙТУ
-   Підключається на: index.html, catalog.html, article.html
-   Порядок: firebase-app-compat → firebase-firestore-compat → site.js (усі з defer),
-   далі сторінковий скрипт на DOMContentLoaded.
-   ================================================== */
-(function () {
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10213b">
+<meta name="color-scheme" content="light">
+<title>Матеріал — Звягель Туристичний</title>
+<meta name="description" content="Екскурсії, пам’ятки, новини та туристичні проєкти Звягеля.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://geografffff.github.io/zviahel_tourist/article.html">
+
+<!-- Заголовок, опис, адреса й картинка для соцмереж підставляються скриптом, коли матеріал завантажено -->
+<meta property="og:type" content="article">
+<meta property="og:locale" content="uk_UA">
+<meta property="og:site_name" content="Звягель Туристичний">
+<meta property="og:title" content="Звягель Туристичний">
+<meta property="og:description" content="Екскурсії, пам’ятки, новини та туристичні проєкти Звягеля.">
+<meta property="og:url" content="https://geografffff.github.io/zviahel_tourist/article.html">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f58220'/%3E%3Cg fill='none' stroke='%2310213b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3Cpath d='m20.5 11.5-2.2 6.8-6.8 2.2 2.2-6.8z'/%3E%3C/g%3E%3C/svg%3E">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Onest:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="design.css?v=5">
+
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script defer src="site.js?v=5"></script>
+
+<script type="application/ld+json" id="ld-json">{}</script>
+
+<style>
+/* Лише те, що потрібно сторінці матеріалу. Спільні стилі — у design.css */
+html.lock { overflow: hidden; }
+
+/* ----- Головний блок ----- */
+.article-hero { padding: clamp(26px, 4vw, 42px) 0 clamp(34px, 5vw, 56px); }
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 clamp(18px, 3vw, 28px);
+  padding: 0;
+  list-style: none;
+  color: #c7d3e3;
+  font-size: 14px;
+}
+.crumbs li { min-width: 0; overflow-wrap: anywhere; }
+.crumbs li:not(:last-child)::after { content: "/"; margin-left: 10px; opacity: .55; }
+.crumbs a { display: inline-block; padding: 6px 0; color: #fff; text-decoration: none; }
+.crumbs a:hover { color: var(--orange-light); text-decoration: underline; }
+
+.hero-inner {
+  display: grid;
+  grid-template-columns: 1.05fr .95fr;
+  align-items: center;
+  gap: clamp(24px, 4vw, 44px);
+}
+.hero-text { min-width: 0; }
+.article-hero h1 { margin: 0 0 18px; font-size: clamp(32px, 4.4vw, 52px); line-height: 1.1; }
+.hero-lead { margin: 0; color: #dbe4ef; font-size: 18px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+.hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+
+.hero-photo {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 22px;
+  background: linear-gradient(135deg, #294b70, #071629);
+  box-shadow: 0 20px 50px rgba(0,0,0,.25);
+}
+.hero-photo .placeholder { gap: 10px; padding: 24px; }
+.hero-photo .placeholder .icon { width: 72px; height: 72px; margin-bottom: 6px; }
+.hero-photo .placeholder-title { font-size: 1.5rem; }
+.hero-photo .placeholder-hint { max-width: 32ch; font-size: 1.0625rem; }
+
+.photo-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+.photo-open img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
+@media (hover: hover) { .photo-open:hover img { transform: scale(1.03); } }
+
+.photo-badge {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(16,33,59,.9);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+/* ----- Ключові факти ----- */
+.facts-section { padding: clamp(26px, 4vw, 40px) 0; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+
+.fact {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+.fact-icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 12px;
+  background: var(--navy);
+  color: var(--orange);
+  font-size: 22px;
+}
+.fact-label { color: var(--muted); font-size: 13px; line-height: 1.3; }
+.fact-value { color: var(--navy); font-weight: 700; overflow-wrap: anywhere; }
+
+/* ----- Опис і бічна картка ----- */
+.content-grid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; align-items: start; gap: clamp(24px, 4vw, 44px); }
+.description p { margin: 0 0 18px; font-size: 17px; white-space: pre-line; overflow-wrap: anywhere; }
+.description p:last-of-type { margin-bottom: 0; }
+.description .btn { margin-top: 22px; }
+
+.sidebar { position: sticky; top: calc(var(--header-offset) + 8px); }
+.sidebar .side-icon {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: var(--navy);
+  color: var(--orange);
+  font-size: 26px;
+}
+.sidebar h3 { font-family: var(--font-head); }
+.sidebar p { margin: 0 0 14px; color: var(--muted); font-size: 15px; }
+.sidebar .side-note { padding: 12px 14px; border-radius: 12px; background: var(--orange-soft); color: #6b3608; font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
+.side-actions { display: grid; gap: 10px; margin-top: 18px; }
+.side-actions .btn { width: 100%; }
+.side-phone { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; color: var(--navy); font-weight: 700; }
+.side-phone a { color: inherit; }
+
+/* ----- Маршрут ----- */
+.route-list { display: grid; margin: 24px 0 0; padding: 0; list-style: none; }
+.route-stop { position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 16px; padding-bottom: 28px; }
+.route-stop:last-child { padding-bottom: 0; }
+.route-stop:not(:last-child)::before { content: ""; position: absolute; left: 17px; top: 38px; bottom: 0; width: 2px; background: #f4c49e; }
+.route-number {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--orange);
+  color: var(--navy);
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(245,130,32,.25);
+}
+.route-title { margin: 3px 0 4px; color: var(--navy); font-weight: 700; overflow-wrap: anywhere; }
+.route-description { margin: 0; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ----- Фотогалерея ----- */
+.photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 24px; }
+.photo-item { position: relative; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 16px; background: #e8edf4; }
+.photo-item .photo-open { position: absolute; inset: 0; }
+
+/* ----- Відео: спершу обкладинка, плеєр вантажиться лише після кліку ----- */
+.video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; margin-top: 24px; }
+.video-grid.is-single { grid-template-columns: minmax(0, 880px); }
+.video-item { min-width: 0; margin: 0; }
+.video-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #294b70, #071629);
+  box-shadow: var(--shadow);
+}
+.video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.video-play img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
+.video-play::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,22,41,.05), rgba(7,22,41,.45)); }
+@media (hover: hover) { .video-play:hover img { transform: scale(1.03); } }
+.video-badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 50%;
+  background: var(--orange);
+  color: var(--navy);
+  box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  transition: transform .2s, background .2s;
+}
+.video-badge .icon { width: 30px; height: 30px; margin-left: 4px; fill: currentColor; }
+.video-play:hover .video-badge { transform: scale(1.08); background: var(--orange-light); }
+.video-chip {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(16,33,59,.9);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.video-caption, .social-caption { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+.video-caption a, .social-caption a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--navy); font-weight: 600; }
+
+/* ----- Допис Facebook («репост»): віджет вантажиться, щойно блок наближається до екрана ----- */
+.social-embed { max-width: 680px; min-width: 0; margin-top: 24px; }
+.social-frame {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.social-facade { display: grid; justify-items: start; gap: 14px; padding: clamp(20px, 4vw, 32px); }
+.social-badge { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: #1877f2; color: #fff; }
+.social-badge .icon { width: 26px; height: 26px; }
+.social-facade h3 { margin: 0; font-family: var(--font-head); font-size: 1.25rem; line-height: 1.25; color: var(--navy); }
+.social-facade p { margin: 0; max-width: 52ch; color: var(--muted); }
+.social-facade .social-error { color: #8a3a00; font-weight: 600; }
+.social-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.social-frame.is-live { border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+.social-status { display: grid; place-items: center; min-height: 200px; margin: 0; padding: 28px 8px; color: var(--muted); text-align: center; }
+.social-live { min-width: 0; }
+@media (max-width: 600px) {
+  /* Мінімальна ширина віджета Facebook — 350 px: на телефонах даємо йому всю ширину екрана.
+     Бічні поля контейнера на цій ширині — 14 px (див. design.css), тому й виліт такий самий. */
+  .social-frame.is-live { margin-inline: -14px; }
+}
+
+/* ----- Перегляд фото (нативний <dialog>: фокус, Esc і «ловушка» Tab вже вбудовані) ----- */
+.lightbox {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: rgba(5, 11, 21, .95);
+  color: #fff;
+  --focus: #ffb36d;
+}
+.lightbox[open] { display: grid; place-items: center; }
+.lightbox::backdrop { background: rgba(5, 11, 21, .9); }
+.lightbox figure { margin: 0; padding: 64px 20px 56px; text-align: center; }
+.lightbox img { max-width: min(100%, 1280px); max-height: calc(100dvh - 140px); object-fit: contain; border-radius: 10px; }
+.lightbox figcaption { margin-top: 12px; color: #dce6f2; font-size: 14px; }
+
+.lb-btn {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: var(--navy);
+  font-size: 24px;
+  cursor: pointer;
+}
+.lb-btn:hover { background: var(--orange); }
+.lb-close { top: 14px; right: 14px; }
+.lb-prev { left: 14px; top: 50%; transform: translateY(-50%); }
+.lb-next { right: 14px; top: 50%; transform: translateY(-50%); }
+
+/* ----- Стани: завантаження та помилка ----- */
+.article-hero .sk { opacity: .16; }
+.state-wrap { padding: clamp(40px, 7vw, 80px) 0; }
+.state {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: clamp(24px, 4vw, 40px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  text-align: center;
+}
+.state .state-icon { width: 60px; height: 60px; display: grid; place-items: center; margin: 0 auto 16px; border-radius: 50%; background: var(--orange-soft); color: var(--orange-ink); font-size: 30px; }
+.state h1 { margin: 0 0 10px; font-size: clamp(26px, 4vw, 34px); }
+.state p { margin: 0 0 20px; color: var(--muted); overflow-wrap: anywhere; }
+.state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+/* ----- Адаптивність ----- */
+@media (max-width: 850px) {
+  .hero-inner { grid-template-columns: 1fr; }
+  .content-grid { grid-template-columns: 1fr; }
+  .sidebar { position: static; }
+  .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 600px) {
+  .hero-lead { font-size: 16px; }
+  .hero-actions .btn { flex: 1 1 100%; }
+  .facts { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fact { flex-direction: column; gap: 10px; padding: 14px; }
+  .photo-grid { gap: 10px; }
+  .lb-prev { left: 8px; }
+  .lb-next { right: 8px; }
+  .lightbox figure { padding: 64px 10px 56px; }
+}
+</style>
+</head>
+
+<body>
+
+<a class="skip-link" href="#main">Перейти до змісту</a>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="index.html#home" aria-label="Звягель Туристичний — головна сторінка">
+      <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-compass"/></svg></span>
+      <span class="brand-name">
+        ЗВЯГЕЛЬ
+        <span>ТУРИСТИЧНИЙ</span>
+      </span>
+    </a>
+    <a class="btn btn--light btn--sm" id="back-link" href="index.html">
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow-left"/></svg> <span id="back-text">На головну</span>
+    </a>
+  </div>
+</header>
+
+<main id="main">
+
+  <noscript><p class="noscript-note">Щоб побачити цей матеріал, увімкніть JavaScript у браузері.</p></noscript>
+
+  <!-- Сюди скрипт підставляє матеріал; до цього часу — скелетон -->
+  <div id="article" aria-busy="true">
+    <section class="hero on-dark article-hero" aria-hidden="true">
+      <div class="container hero-inner skeleton">
+        <div class="hero-text">
+          <div class="sk sk-line" style="width:38%"></div>
+          <div class="sk sk-title" style="height:46px;width:92%;margin:18px 0"></div>
+          <div class="sk sk-line"></div>
+          <div class="sk sk-line short"></div>
+        </div>
+        <div class="hero-photo"><div class="sk" style="width:100%;height:100%;border-radius:0"></div></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="page-section alt" id="related" aria-labelledby="related-title" hidden>
+    <div class="container">
+      <div class="section-heading">
+        <div class="heading-copy">
+          <p class="eyebrow">Продовжте знайомство</p>
+          <h2 id="related-title">Читайте також</h2>
+        </div>
+        <a class="btn btn--outline" id="related-all" href="catalog.html">Усі матеріали <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow"/></svg></a>
+      </div>
+      <div id="related-list" class="cards"></div>
+    </div>
+  </section>
+
+  <section class="contact on-dark" id="contacts" aria-labelledby="contact-heading">
+    <div class="container contact-layout">
+      <div class="contact-main">
+        <p class="eyebrow">Плануйте свою подорож</p>
+        <h2 id="contact-heading">Зв’яжіться з нами</h2>
+        <p id="contact-intro">Звертайтеся до туристичного центру за інформацією про маршрути, культурні пам’ятки, проєкти та екскурсії Звягеля.</p>
+
+        <div class="contact-list">
+          <div class="contact-item">
+            <span class="ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-phone"/></svg></span>
+            <div><strong>Телефон центру</strong><a id="contact-phone" class="js-phone" href="tel:+380673004470">+38 067 300 4470</a></div>
+          </div>
+          <div class="contact-item">
+            <span class="ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-mail"/></svg></span>
+            <div><strong>Електронна пошта</strong><a id="contact-email" href="mailto:tic.zvyagel@gmail.com">tic.zvyagel@gmail.com</a></div>
+          </div>
+          <div class="contact-item contact-item--wide">
+            <span class="ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-pin"/></svg></span>
+            <div><strong>Адреса</strong><span class="val" id="contact-address">вул. Героїв Майдану, 13, Звягель</span></div>
+          </div>
+          <div class="contact-item contact-item--wide">
+            <span class="ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-clock"/></svg></span>
+            <div><strong>Графік роботи</strong><span class="val" id="contact-hours">Пн–Пт, 09:00–18:00</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="contact-card">
+        <p class="eyebrow">Звягельський туристичний центр</p>
+        <h3>Маєте запитання?</h3>
+        <p id="contact-card-text">Зателефонуйте до туристичного центру, щоб уточнити інформацію про матеріал або спланувати подорож до Звягеля.</p>
+        <div class="contact-card-actions">
+          <a class="btn js-phone" id="contact-call" href="tel:+380673004470"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-phone"/></svg> <span>Зателефонувати</span></a>
+          <div class="social-links">
+            <p class="social-label">Ми в соціальних мережах</p>
+            <a class="social-link" id="contact-facebook" href="https://www.facebook.com/zviaheltouristcentre/"
+               target="_blank" rel="noopener noreferrer">Facebook <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow-up-right"/></svg></a>
+            <a class="social-link" id="contact-instagram" href="https://www.instagram.com/zviahel_tourist_centr/"
+               target="_blank" rel="noopener noreferrer">Instagram <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow-up-right"/></svg></a>
+          </div>
+          <div class="social-links social-links--grid">
+            <p class="social-label">Музеї та установи Звягеля</p>
+            <a class="social-link" href="https://linktr.ee/zviahel_tourist_centr" target="_blank" rel="noopener noreferrer" aria-label="Туристичний центр — усі посилання (Linktree)">Туристичний центр <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow-up-right"/></svg></a>
+            <a class="social-link" href="https://linktr.ee/kraieznavchyi_museum" target="_blank" rel="noopener noreferrer" aria-label="Краєзнавчий музей — усі посилання (Linktree)">Краєзнавчий музей <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow-up-right"/></svg></a>
+            <a class="social-link" href="https://linktr.ee/MuzeiKosachivDrahomanovykh" target="_blank" rel="noopener noreferrer" aria-label="Музей Косачів-Драгоманових — усі посилання (Linktree)">Музей Косачів-Драгоманових <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow-up-right"/></svg></a>
+            <a class="social-link" href="https://linktr.ee/zviahel.lesyaukrainka" target="_blank" rel="noopener noreferrer" aria-label="Музей Лесі Українки — усі посилання (Linktree)">Музей Лесі Українки <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow-up-right"/></svg></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="container footer-row">
+    <div>© <span id="year"></span> Звягель Туристичний</div>
+    <div><a href="index.html#home">На головну</a></div>
+  </div>
+</footer>
+
+<button id="backTop" class="back-top" type="button" aria-label="Повернутися вгору">
+  <svg class="icon" aria-hidden="true"><use href="icons.svg#i-up"/></svg>
+</button>
+
+<dialog id="lightbox" class="lightbox" aria-label="Перегляд фотографії">
+  <button class="lb-btn lb-close" id="lb-close" type="button" aria-label="Закрити" autofocus><svg class="icon" aria-hidden="true"><use href="icons.svg#i-close"/></svg></button>
+  <button class="lb-btn lb-prev" id="lb-prev" type="button" aria-label="Попереднє фото"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg></button>
+  <figure>
+    <img id="lb-image" alt="">
+    <figcaption id="lb-caption"></figcaption>
+  </figure>
+  <button class="lb-btn lb-next" id="lb-next" type="button" aria-label="Наступне фото"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
+</dialog>
+
+<script>
 "use strict";
 
-/* ---------- Налаштування (єдине місце) ---------- */
+document.addEventListener("DOMContentLoaded", () => {
+  const { $, el, icon, pick, safeHttps, formatDate, formatPrice, makePhone, parseDate, enc, SECTIONS } = ZV;
 
-// apiKey веб-додатку Firebase публічний за задумом; реальний захист — правила Firestore.
-// (admin.html має власну копію конфігу: адмінка навмисно не залежить від публічного коду.)
-const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDEizfKA8Ll-BT_olZSq7gt2z5WHH3PC2M",
-  authDomain: "zviahel-tourist.firebaseapp.com",
-  projectId: "zviahel-tourist",
-  storageBucket: "zviahel-tourist.firebasestorage.app",
-  messagingSenderId: "914549612868",
-  appId: "1:914549612868:web:3abce6606a89167134b711",
-  measurementId: "G-DV5YF43W24"
-};
+  const root = $("article");
+  const params = new URLSearchParams(location.search);
+  const rawType = (params.get("type") || "tours").toLowerCase();
+  const id = (params.get("id") || "").trim();
 
-const SITE_URL = "https://geografffff.github.io/zviahel_tourist/";   // для canonical
-const DEFAULT_PHONE = "+380673004470";   // запасний номер, поки не прийшли контакти з Firestore
-const CACHE_PREFIX = "zv.cache.v3.";
-const SPRITE = "icons.svg";
-const SVG_NS = "http://www.w3.org/2000/svg";
+  // type — ключ у ZV.SECTIONS (tour, place, news, project); у посиланнях — множина (tours, places…)
+  const type = ZV.typeByKey(rawType) || (Object.hasOwn(SECTIONS, rawType) ? rawType : "");
+  const cfg = type && SECTIONS[type].detail ? SECTIONS[type] : null;
+  const catalogUrl = cfg ? "catalog.html?section=" + cfg.key : "catalog.html";
 
-/* Один опис для всіх типів карток. key = розділ (catalog.html?section=…, article.html?type=…) */
-const SECTIONS = {
-  tour: {
-    key: "tours", collection: "tours", root: "tours-list",
-    label: "Екскурсія", plural: "Екскурсії", icon: "compass", detail: true, cta: "Детальніше",
-    title: "Екскурсії Звягелем", intro: "Обирайте маршрут і відкривайте історію Звягеля разом із нами.",
-    empty: "Наразі екскурсії ще не додано. Слідкуйте за оновленнями туристичного центру."
-  },
-  place: {
-    key: "places", collection: "places", root: "places-list",
-    label: "Цікавинка", plural: "Цікавинки", icon: "landmark", detail: true, cta: "Детальніше",
-    title: "Цікавинки Звягеля", intro: "Пам’ятки, історичні місця та цікаві локації нашого міста.",
-    empty: "Інформація про цікаві місця незабаром з’явиться."
-  },
-  news: {
-    key: "news", collection: "news", root: "news-list",
-    label: "Новини", plural: "Новини", icon: "news", detail: true, cta: "Читати",
-    title: "Новини та оголошення", intro: "Новини туристичного центру, анонси та події міста.",
-    empty: "Нових публікацій поки немає. Слідкуйте за оновленнями."
-  },
-  project: {
-    key: "projects", collection: "projects", root: "projects-list",
-    label: "Проєкт", plural: "Проєкти", icon: "bulb", detail: true, cta: "Детальніше",
-    title: "Наші проєкти", intro: "Ініціативи, туристичні продукти та проєкти розвитку Звягеля.",
-    empty: "Інформація про туристичні проєкти незабаром з’явиться."
-  },
-  food: {
-    key: "food", collection: "food", root: "food-list",
-    label: "Де поїсти", plural: "Де поїсти", icon: "utensils", detail: false, cta: "Детальніше",
-    title: "Де поїсти у Звягелі", intro: "Заклади харчування для мешканців і гостей міста.",
-    empty: "Інформація про заклади харчування незабаром з’явиться."
-  },
-  stay: {
-    key: "stay", collection: "stay", root: "stay-list",
-    label: "Проживання", plural: "Де переночувати", icon: "bed", detail: false, cta: "Детальніше",
-    title: "Де переночувати у Звягелі", intro: "Готелі та інші варіанти проживання у місті.",
-    empty: "Інформація про місця проживання незабаром з’явиться."
-  }
-};
+  const text = value => String(value === undefined || value === null ? "" : value).trim();
+  const flat = value => text(value).replace(/\s+/g, " ");
+  const paragraphs = value => text(value).split(/\n{2,}/).map(part => part.trim()).filter(Boolean);
 
-const typeByKey = key => Object.keys(SECTIONS).find(type => SECTIONS[type].key === key) || "";
-
-/* ---------- Базові допоміжні ---------- */
-
-const $ = id => document.getElementById(id);
-const enc = encodeURIComponent;
-const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
-const scrollBehavior = () => (reducedMotion.matches ? "auto" : "smooth");
-
-const state = { phone: DEFAULT_PHONE };
-let db = null;
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined && text !== null) node.textContent = text;
-  return node;
-}
-
-function icon(name) {
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.setAttribute("class", "icon");
-  svg.setAttribute("aria-hidden", "true");
-  const use = document.createElementNS(SVG_NS, "use");
-  use.setAttribute("href", SPRITE + "#i-" + name);
-  svg.appendChild(use);
-  return svg;
-}
-
-function safeHttps(value) {
-  try {
-    const url = new URL(String(value || "").trim());
-    return url.protocol === "https:" ? url.href : "";
-  } catch {
-    return "";
-  }
-}
-
-/* Перше непорожнє значення з кількох можливих назв поля (підтримка старих і нових схем даних) */
-function pick(obj, ...keys) {
-  for (const key of keys) {
-    const value = obj ? obj[key] : undefined;
-    if (value === undefined || value === null) continue;
-    if (typeof value === "string" ? value.trim() !== "" : value !== "") return value;
-  }
-  return "";
-}
-
-function clip(value, max) {
-  const text = String(value === undefined || value === null ? "" : value).trim();
-  return text.length > max ? text.slice(0, max - 1).trimEnd() + "…" : text;
-}
-
-function setText(id, value) {
-  const node = $(id);
-  if (node && typeof value === "string" && value.trim()) node.textContent = value;
-}
-
-/* Firestore Timestamp → ISO-рядок: дані можна кешувати та порівнювати */
-function plain(value) {
-  if (value === null || value === undefined) return value;
-  if (typeof value.toDate === "function") return value.toDate().toISOString();
-  if (Array.isArray(value)) return value.map(plain);
-  if (typeof value === "object") {
-    const out = {};
-    for (const [key, item] of Object.entries(value)) out[key] = plain(item);
-    return out;
-  }
-  return value;
-}
-
-/* ---------- Дати, ціни, телефони ---------- */
-
-/* Розуміє: 29.10.2026 (і з часом), 2026-10-29, повні ISO-мітки. Усе інше ("2025–2026", "осінь") → 0 */
-function parseDate(value) {
-  if (!value) return 0;
-  const text = String(value).trim();
-
-  let m = text.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:\s+(\d{1,2}):(\d{2}))?$/);
-  if (m) return new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime();
-
-  m = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);      // дата без часу — локальна, без зсуву поясів
-  if (m) return new Date(+m[1], +m[2] - 1, +m[3]).getTime();
-
-  if (/^\d{4}-\d{2}-\d{2}T/.test(text)) {
-    const time = Date.parse(text);
-    return Number.isNaN(time) ? 0 : time;
-  }
-  return 0;
-}
-
-/* Форматує лише точні дати; вільний текст («2025–2026») лишає як є */
-function formatDate(value) {
-  const text = String(value === undefined || value === null ? "" : value).trim();
-  const time = parseDate(text);
-  if (!time) return text;
-  return new Date(time).toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric" });
-}
-
-function formatPrice(value) {
-  const text = String(value || "").trim();
-  if (!text) return "";
-  const hasCurrency = /₴|грн|uah|[$€£]|usd|eur/i.test(text);
-  return /\d/.test(text) && !hasCurrency ? text + " грн" : text;
-}
-
-function makePhone(value) {
-  const match = String(value || "").match(/\+?[\d\s().-]{9,}/);
-  if (!match) return "";
-  const phone = match[0].replace(/[^\d+]/g, "");
-  return phone.replace(/\D/g, "").length >= 10 ? phone : "";
-}
-
-/* ---------- Відео (YouTube, Vimeo) ----------
-   У базі лежить лише посилання. Тут воно розбирається на безпечні адреси:
-   плеєр завжди з youtube-nocookie.com / player.vimeo.com, ніякого стороннього HTML.
-   Ця ж логіка продубльована в admin.html (адмінка не залежить від site.js). */
-
-const MAX_VIDEOS = 10;
-
-function videoSeconds(raw) {
-  const text = String(raw || "").trim();
-  const match = text.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/i);
-  if (!text || !match) return 0;
-  return Math.min((+match[1] || 0) * 3600 + (+match[2] || 0) * 60 + (+match[3] || 0), 43200);
-}
-
-function parseVideo(value) {
-  let url;
-  try { url = new URL(String(value || "").trim()); } catch { return null; }
-  if (url.protocol !== "https:") return null;
-
-  const host = url.hostname.toLowerCase().replace(/^(www|m|music)\./, "");
-  const parts = url.pathname.split("/").filter(Boolean);
-
-  // YouTube: youtu.be/ID, /watch?v=ID, /embed/ID, /shorts/ID, /live/ID
-  let id = "";
-  if (host === "youtu.be") id = parts[0] || "";
-  else if (host === "youtube.com" || host === "youtube-nocookie.com") {
-    if (parts[0] === "watch") id = url.searchParams.get("v") || "";
-    else if (["embed", "shorts", "live", "v"].includes(parts[0])) id = parts[1] || "";
-  }
-  if (/^[A-Za-z0-9_-]{11}$/.test(id)) {
-    const start = videoSeconds(url.searchParams.get("t") || url.searchParams.get("start"));
-    return {
-      provider: "youtube", label: "YouTube", id, key: "youtube:" + id,
-      watch: "https://www.youtube.com/watch?v=" + id + (start ? "&t=" + start + "s" : ""),
-      embed: "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&rel=0&playsinline=1" + (start ? "&start=" + start : ""),
-      thumb: "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg"
-    };
-  }
-
-  // Vimeo: vimeo.com/123456789, vimeo.com/123456789/hash (приховані), player.vimeo.com/video/123456789?h=hash
-  if (host === "vimeo.com" || host === "player.vimeo.com") {
-    const at = parts.findIndex(part => /^\d{1,12}$/.test(part));
-    if (at === -1) return null;
-    const vimeoId = parts[at];
-    const hashPart = /^[0-9a-f]{6,20}$/i.test(parts[at + 1] || "") ? parts[at + 1] : "";
-    const hash = hashPart || (/^[0-9a-f]{6,20}$/i.test(url.searchParams.get("h") || "") ? url.searchParams.get("h") : "");
-    return {
-      provider: "vimeo", label: "Vimeo", id: vimeoId, key: "vimeo:" + vimeoId,
-      watch: "https://vimeo.com/" + vimeoId + (hash ? "/" + hash : ""),
-      embed: "https://player.vimeo.com/video/" + vimeoId + "?autoplay=1&dnt=1" + (hash ? "&h=" + hash : ""),
-      thumb: ""
-    };
-  }
-  return null;
-}
-
-/* Список посилань із бази → список відео без дублікатів і з обмеженням кількості */
-function parseVideos(list) {
-  if (!Array.isArray(list)) return [];
-  const seen = new Set();
-  const out = [];
-  for (const item of list) {
-    const video = parseVideo(item);
-    if (!video || seen.has(video.key)) continue;
-    seen.add(video.key);
-    out.push(video);
-    if (out.length >= MAX_VIDEOS) break;
-  }
-  return out;
-}
-
-/* ---------- Допис Facebook («репост» у новинах) ----------
-   У базі лежить лише посилання на публічний допис або відео. Тут воно перевіряється й
-   зводиться до чистої адреси https://www.facebook.com/… (без трекінгових параметрів).
-   Ніякого чужого HTML на сайт не потрапляє: вбудовування створюється лише з цієї адреси.
-   Ця ж логіка продубльована в admin.html (адмінка не залежить від site.js). */
-
-const FB_HOSTS = new Set(["facebook.com", "fb.com"]);
-const FB_NAME = "[^/\\s]+";
-
-function parseFacebook(value) {
-  let url;
-  try { url = new URL(String(value || "").trim()); } catch { return null; }
-  if (url.protocol !== "https:" || url.username || url.password) return null;
-
-  const host = url.hostname.toLowerCase().replace(/^(www|m|mbasic|web|touch)\./, "");
-  if (!FB_HOSTS.has(host)) return null;
-
-  const path = url.pathname.replace(/\/{2,}/g, "/").replace(/\/+$/, "");
-  const param = name => (url.searchParams.get(name) || "").trim();
-  const ID = /^[A-Za-z0-9_-]{5,120}$/;
-  const make = (kind, clean) => ({ kind, url: "https://www.facebook.com" + clean, label: "Facebook" });
-  let m;
-
-  // Допис сторінки чи профілю: /назва/posts/ID  (ID — число або pfbid…)
-  m = path.match(new RegExp("^/(" + FB_NAME + ")/posts/([^/]+)$"));
-  if (m && m[1] !== "groups" && ID.test(m[2])) return make("post", "/" + m[1] + "/posts/" + m[2]);
-
-  // Допис у групі: /groups/ГРУПА/posts/ID або /groups/ГРУПА/permalink/ID
-  m = path.match(new RegExp("^/groups/(" + FB_NAME + ")/(posts|permalink)/([^/]+)$"));
-  if (m && ID.test(m[3])) return make("post", "/groups/" + m[1] + "/" + m[2] + "/" + m[3]);
-
-  // Старий формат: /permalink.php?story_fbid=…&id=…  та  /story.php?story_fbid=…&id=…
-  if (path === "/permalink.php" || path === "/story.php") {
-    const story = param("story_fbid") || param("fbid");
-    const owner = param("id");
-    if (ID.test(story) && /^[A-Za-z0-9_.-]{3,120}$/.test(owner)) {
-      return make("post", "/permalink.php?story_fbid=" + encodeURIComponent(story) + "&id=" + encodeURIComponent(owner));
-    }
-    return null;
-  }
-
-  // Фото: /photo.php?fbid=…  /photo?fbid=…  /назва/photos/a.123/456
-  if (path === "/photo.php" || path === "/photo") {
-    const fbid = param("fbid");
-    return /^\d{5,30}$/.test(fbid) ? make("post", "/photo.php?fbid=" + fbid) : null;
-  }
-  m = path.match(new RegExp("^/(" + FB_NAME + ")/photos/(.+)$"));
-  if (m && /^[A-Za-z0-9._%/-]{3,200}$/.test(m[2])) return make("post", "/" + m[1] + "/photos/" + m[2]);
-
-  // Відео: /назва/videos/ID  /назва/videos/назва-відео/ID  /watch/?v=ID  /reel/ID
-  m = path.match(new RegExp("^/(" + FB_NAME + ")/videos/((?:[^/]+/)?\\d{5,30})$"));
-  if (m) return make("video", "/" + m[1] + "/videos/" + m[2]);
-  if (path === "/watch" && /^\d{5,30}$/.test(param("v"))) return make("video", "/watch/?v=" + param("v"));
-  m = path.match(/^\/reel\/(\d{5,30})$/);
-  if (m) return make("video", "/reel/" + m[1]);
-
-  // Короткі/«поширені» посилання (fb.watch, /share/…) не можна вбудувати: потрібне пряме
-  return null;
-}
-
-/* ---------- Кеш (localStorage може бути недоступний) ---------- */
-
-const cache = {
-  read(key) {
-    try {
-      const raw = localStorage.getItem(CACHE_PREFIX + key);
-      return raw ? JSON.parse(raw) : null;
-    } catch { return null; }
-  },
-  write(key, value) {
-    try { localStorage.setItem(CACHE_PREFIX + key, JSON.stringify(value)); } catch { /* ігноруємо */ }
-  }
-};
-
-/* ---------- Firebase ---------- */
-
-function getDb() {
-  if (db) return db;
-  if (!window.firebase) throw new Error("Firebase SDK не завантажено");
-  if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-  db = firebase.firestore();
-  return db;
-}
-
-/* Лише потрібні для картки поля: менший кеш і менше «сміття» в DOM */
-function toCardData(type, raw, options = {}) {
-  const description = type === "news"
-    ? pick(raw, "summary", "shortDescription", "description", "body")
-    : pick(raw, "subtitle", "shortDescription", "description", "summary");
-
-  const images = [...new Set(
-    [pick(raw, "image", "mainImage", "photo"), ...(Array.isArray(raw.images) ? raw.images : [])].map(safeHttps).filter(Boolean)
-  )].slice(0, 8);
-
-  const order = raw.order === "" || raw.order === null || raw.order === undefined ? NaN : Number(raw.order);
-
-  const data = {
-    id: raw.id,
-    title: clip(raw.title, 140),
-    description: clip(description, 420),
-    images,
-    address: clip(raw.address, 120),
-    price: clip(raw.price, 60),
-    hours: clip(raw.hours, 80),
-    duration: clip(raw.duration, 60),
-    format: clip(pick(raw, "format", "typeLabel"), 60),
-    category: clip(raw.category, 60),
-    status: clip(raw.status, 60),
-    date: String(pick(raw, "date")),
-    created: String(pick(raw, "createdAt")),
-    order: Number.isFinite(order) ? order : null,
-    videoCount: parseVideos(raw.videos).length,
-    hasFacebook: type === "news" && !!parseFacebook(raw.facebook),
-    phone: makePhone(pick(raw, "phone", "booking")),
-    link: safeHttps(pick(raw, "link", "url")),
-    mapLink: safeHttps(pick(raw, "mapLink", "map"))
+  const LABELS = {
+    tour:    { related: "Інші екскурсії", cta: "Записатися на екскурсію", intro: "Хочете відвідати цю екскурсію? Зателефонуйте до Звягельського туристичного центру й уточніть дату, кількість учасників і вартість." },
+    place:   { related: "Інші цікавинки", cta: "Зв’язатися з нами" },
+    news:    { related: "Читайте також", cta: "Зв’язатися з нами" },
+    project: { related: "Інші проєкти", cta: "Зв’язатися з нами" }
   };
 
-  if (options.search) {          // повнотекстовий пошук у каталозі
-    data.search = [raw.title, raw.subtitle, raw.description, raw.summary, raw.body,
-      raw.address, raw.category, raw.duration, raw.price]
-      .filter(Boolean).join(" ").toLocaleLowerCase("uk").slice(0, 3000);
+  // номер для запису на екскурсію (див. applyBooking); оголошено тут, бо кеш може викликати applyBooking синхронно
+  let bookingPhone = "";
+  const DEFAULT_CARD_TEXT = "Зателефонуйте до туристичного центру, щоб уточнити інформацію про матеріал або спланувати подорож до Звягеля.";
+
+  ZV.init();
+  ZV.loadDoc("contacts", data => { ZV.applyContacts(data); applyBooking(); });
+
+  if (cfg) {
+    $("back-link").href = catalogUrl;
+    $("back-text").textContent = cfg.plural;
   }
-  return data;
-}
 
-/* Новини — від найновіших; решта — за полем order, потім за новизною, потім за назвою */
-function sortCards(type, items) {
-  const byTitle = (a, b) => a.title.localeCompare(b.title, "uk");
-  return items.sort(type === "news"
-    ? (a, b) => parseDate(b.date || b.created) - parseDate(a.date || a.created) || byTitle(a, b)
-    : (a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || parseDate(b.created) - parseDate(a.created) || byTitle(a, b));
-}
+  /* ================= <head>: SEO, соцмережі, структуровані дані ================= */
 
-/* Спершу збережена копія (миттєво), потім тихо оновлюємо свіжими даними.
-   Одноразовий get() замість постійних onSnapshot: менше з’єднань і читань. */
-async function loadCollection(type, options) {
-  const cfg = SECTIONS[type];
-  const { limit = 0, search = false, onLoading, onData, onError } = options;
-  const key = "c." + cfg.collection + (limit ? ".top" + limit : ".all");
-  const cached = cache.read(key);
-  const hasCache = Array.isArray(cached);
+  function setTag(selector, create, value) {
+    let node = document.querySelector(selector);
+    if (!value) { if (node) node.remove(); return; }
+    if (!node) { node = create(); document.head.appendChild(node); }
+    node.setAttribute("content", value);
+  }
 
-  if (hasCache) onData(cached);
-  else if (onLoading) onLoading();
+  const setOg = (property, value) => setTag('meta[property="' + property + '"]', () => {
+    const meta = document.createElement("meta");
+    meta.setAttribute("property", property);
+    return meta;
+  }, value);
 
-  try {
-    const snapshot = await getDb().collection(cfg.collection).where("published", "==", true).get();
-    let items = sortCards(
-      type,
-      snapshot.docs.map(doc => toCardData(type, { ...plain(doc.data()), id: doc.id }, { search }))
+  const setRobots = value => setTag('meta[name="robots"]', () => {
+    const meta = document.createElement("meta");
+    meta.name = "robots";
+    return meta;
+  }, value);
+
+  // Локальні частини дати: toISOString() у Києві зсунув би «29.10» на «28.10» (опівніч за місцевим часом = вчора за UTC)
+  function isoDate(value) {
+    const time = parseDate(value);
+    if (!time) return "";
+    const date = new Date(time);
+    const pad = number => String(number).padStart(2, "0");
+    return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate());
+  }
+
+  function structuredData(data, ctx) {
+    const base = { "@context": "https://schema.org", name: ctx.title, description: ctx.description, url: ctx.url };
+    if (ctx.images.length) base.image = ctx.images;
+    const provider = { "@type": "TouristInformationCenter", name: "Звягель Туристичний", url: ZV.SITE_URL };
+
+    if (type === "tour") return { ...base, "@type": "TouristTrip", provider };
+    if (type === "place") {
+      const place = { ...base, "@type": "TouristAttraction" };
+      if (ctx.address) place.address = { "@type": "PostalAddress", streetAddress: ctx.address, addressLocality: "Звягель", addressCountry: "UA" };
+      return place;
+    }
+    if (type === "news") {
+      const article = { ...base, "@type": "NewsArticle", headline: ctx.title, publisher: { "@type": "Organization", name: "Звягель Туристичний", url: ZV.SITE_URL } };
+      const published = isoDate(data.date) || isoDate(plainDate(data.createdAt));
+      if (published) article.datePublished = published;
+      return article;
+    }
+    return { ...base, "@type": "CreativeWork", publisher: provider };
+  }
+
+  // createdAt із Firestore приходить як Timestamp — для JSON-LD потрібен ISO-рядок
+  const plainDate = value => (value && typeof value.toDate === "function" ? value.toDate().toISOString() : text(value));
+
+  function applySeo(data, ctx) {
+    const description = flat(ctx.lead || ctx.main || ctx.title).slice(0, 155);
+    const url = ZV.SITE_URL + "article.html?type=" + enc(cfg.key) + "&id=" + enc(id);
+    const fullTitle = ctx.title + " — Звягель Туристичний";
+
+    ZV.setMeta({ title: fullTitle, description, path: "article.html?type=" + enc(cfg.key) + "&id=" + enc(id) });
+    setRobots("index, follow");
+    setOg("og:title", fullTitle);
+    setOg("og:description", description);
+    setOg("og:url", url);
+    setOg("og:type", type === "news" ? "article" : "website");
+    setOg("og:image", ctx.images[0] || (ctx.videos[0] && ctx.videos[0].thumb) || "");
+
+    $("ld-json").textContent = JSON.stringify(
+      structuredData(data, { title: ctx.title, description, url, images: ctx.images.slice(0, 4), address: text(data.address) })
     );
-    if (limit) items = items.slice(0, limit);
+  }
 
-    if (JSON.stringify(items) !== JSON.stringify(cached)) {
-      onData(items);
-      cache.write(key, items);
+  /* ================= Перегляд фото ================= */
+
+  const box = $("lightbox");
+  let photos = [];
+  let current = 0;
+
+  function showPhoto(index) {
+    if (!photos.length) return;
+    current = (index + photos.length) % photos.length;
+    $("lb-image").src = photos[current].url;
+    $("lb-image").alt = photos[current].alt;
+    $("lb-caption").textContent = photos[current].alt + " · " + (current + 1) + " / " + photos.length;
+    const many = photos.length > 1;
+    $("lb-prev").hidden = !many;
+    $("lb-next").hidden = !many;
+  }
+
+  function openPhoto(index) {
+    showPhoto(index);
+    if (!box.open) {
+      box.showModal();
+      document.documentElement.classList.add("lock");
     }
-  } catch (error) {
-    console.error("Firestore/" + cfg.collection + ":", error);
-    if (onError) onError(error, hasCache);
-  }
-}
-
-async function loadDoc(name, apply) {
-  const key = "d." + name;
-  const cached = cache.read(key);
-  const safeApply = data => {
-    try { apply(data); } catch (error) { console.error("siteContent/" + name + ":", error); }
-  };
-  if (cached) safeApply(cached);
-
-  try {
-    const snapshot = await getDb().collection("siteContent").doc(name).get();
-    if (!snapshot.exists) return;
-    const data = plain(snapshot.data());
-    if (JSON.stringify(data) !== JSON.stringify(cached)) {
-      safeApply(data);
-      cache.write(key, data);
-    }
-  } catch (error) {
-    console.error("siteContent/" + name + ":", error);   // типові тексти в HTML лишаються
-  }
-}
-
-/* ---------- Картки ---------- */
-
-/* Заглушка, коли фото немає (або воно не завантажилось): значок розділу + коротке пояснення */
-function placeholder(cfg) {
-  const node = el("div", "placeholder");
-  node.append(
-    icon(cfg.icon),
-    el("span", "placeholder-title", "Фото відсутнє"),
-    el("span", "placeholder-hint", "Відвідайте інші вкладки сайту або зв’яжіться з нами")
-  );
-  return node;
-}
-
-function makeImage(url, alt) {
-  const image = document.createElement("img");
-  image.src = url;
-  image.alt = alt;
-  image.loading = "lazy";
-  image.decoding = "async";
-  return image;
-}
-
-function createGallery(data, cfg) {
-  const media = el("div", "card-media");
-  const label = el("span", "card-label", cfg.label);
-  const title = data.title || "Звягель";
-  const urls = data.images;
-
-  if (!urls.length) {
-    media.append(placeholder(cfg), label);
-    return media;
   }
 
-  if (urls.length === 1) {
-    const image = makeImage(urls[0], title);
-    image.onerror = () => { image.onerror = null; media.replaceChildren(placeholder(cfg), label); };
-    media.append(image, label);
-    return media;
-  }
+  box.addEventListener("close", () => {
+    document.documentElement.classList.remove("lock");
+    $("lb-image").removeAttribute("src");
+  });
+  // клік по тлу або по порожньому місцю навколо фото
+  box.addEventListener("click", event => {
+    if (event.target === box || event.target.tagName === "FIGURE") box.close();
+  });
+  $("lb-close").addEventListener("click", () => box.close());
+  $("lb-prev").addEventListener("click", () => showPhoto(current - 1));
+  $("lb-next").addEventListener("click", () => showPhoto(current + 1));
 
-  /* кілька фото: нативний горизонтальний скрол зі snap — працює свайпом, без бібліотек */
-  media.classList.add("is-gallery");
-
-  const track = el("div", "gallery-track");
-  track.setAttribute("role", "group");
-  track.setAttribute("aria-roledescription", "карусель");
-  track.setAttribute("aria-label", "Фото: " + title);
-
-  urls.forEach((url, index) => {
-    const slide = el("div", "gallery-slide");
-    const image = makeImage(url, title + " — фото " + (index + 1));
-    // фото, що не завантажилось (наприклад, застаріле посилання), прибираємо з каруселі зовсім
-    image.onerror = () => { image.onerror = null; slide.remove(); refresh(); };
-    slide.appendChild(image);
-    track.appendChild(slide);
+  box.addEventListener("keydown", event => {
+    if (event.key === "ArrowLeft") showPhoto(current - 1);
+    if (event.key === "ArrowRight") showPhoto(current + 1);
   });
 
-  const count = el("span", "gallery-count");
-  count.setAttribute("aria-hidden", "true");
-
-  const sync = () => {
-    const total = track.children.length;
-    const index = Math.round(track.scrollLeft / (track.clientWidth || 1));
-    count.textContent = (Math.min(index, Math.max(total - 1, 0)) + 1) + " / " + total;
-  };
-
-  // після кожного поламаного фото: лічильник оновлюється, а коли лишилось 0–1 фото — стрілки зникають
-  function refresh() {
-    const left = track.children.length;
-    if (!left) {                                   // жодне фото не завантажилось — звичайна заглушка
-      media.classList.remove("is-gallery");
-      media.replaceChildren(placeholder(cfg), label);
-      return;
-    }
-    media.querySelectorAll(".gallery-arrow, .gallery-count").forEach(node => { node.hidden = left < 2; });
-    sync();
-  }
-
-  let frame = 0;
-  track.addEventListener("scroll", () => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(sync);
+  let touchStart = null;
+  box.addEventListener("touchstart", event => {
+    touchStart = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+  }, { passive: true });
+  box.addEventListener("touchend", event => {
+    if (!touchStart) return;
+    const dx = event.changedTouches[0].clientX - touchStart.x;
+    const dy = event.changedTouches[0].clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) showPhoto(current + (dx < 0 ? 1 : -1));
   }, { passive: true });
 
-  function go(direction) {
-    const width = track.clientWidth;
-    const max = track.scrollWidth - width;
-    let target = track.scrollLeft + direction * width;
-    if (target < -1) target = max;          // з першого фото назад — на останнє
-    else if (target > max + 1) target = 0;  // з останнього вперед — на перше
-    track.scrollTo({ left: target, behavior: scrollBehavior() });
-  }
+  /* ================= Будівельні блоки ================= */
 
-  function arrow(direction) {
-    const button = el("button", "gallery-arrow " + (direction < 0 ? "gallery-prev" : "gallery-next"));
+  function photoButton(index, eager) {
+    const button = el("button", "photo-open");
     button.type = "button";
-    button.setAttribute("aria-label", direction < 0 ? "Попереднє фото" : "Наступне фото");
-    button.appendChild(icon(direction < 0 ? "chevron-left" : "chevron-right"));
-    button.addEventListener("click", () => go(direction));
+    button.setAttribute("aria-label", "Збільшити фото " + (index + 1));
+    const image = document.createElement("img");
+    image.src = photos[index].url;
+    image.alt = photos[index].alt;
+    image.decoding = "async";
+    if (eager) image.fetchPriority = "high";
+    else image.loading = "lazy";
+    button.appendChild(image);
+    button.addEventListener("click", () => openPhoto(index));
     return button;
   }
 
-  media.append(track, label, arrow(-1), arrow(1), count);
-  sync();
-  return media;
-}
+  /* Відео: показуємо обкладинку, а сам плеєр (YouTube/Vimeo) вантажимо лише після кліку —
+     сторінка швидка, а відвідувача не відстежують, поки він не натисне «Відтворити». */
+  function videoItem(video, label) {
+    const item = el("figure", "video-item");
+    const frame = el("div", "video-frame");
 
-function buildChips(type, data) {
-  const chips = [];
-  const add = (iconName, text, accent) => { if (text) chips.push({ iconName, text, accent }); };
-
-  if (type === "tour") {
-    add("clock", data.duration, true);
-    add(null, formatPrice(data.price), true);
-    add(null, data.format, true);
-  } else if (type === "food" || type === "stay") {
-    add("pin", data.address);
-    add(null, formatPrice(data.price));
-    add("clock", data.hours);
-  } else if (type === "news") {
-    add("calendar", data.date ? formatDate(data.date) : "");
-  } else if (type === "place") {
-    add("pin", data.address);
-    add("clock", data.hours);
-  } else if (type === "project") {
-    add(null, data.category, true);
-    add(null, data.status ? "Статус: " + data.status : "");
-    add("calendar", data.date ? formatDate(data.date) : "");
-  }
-  if (SECTIONS[type].detail) add("play", data.videoCount ? "Відео" : "");
-  if (type === "news") add("facebook", data.hasFacebook ? "Допис Facebook" : "");
-  return chips;
-}
-
-function phoneButton(phone, text, primary) {
-  const link = el("a", "btn" + (primary ? "" : " btn--outline"));
-  link.href = "tel:" + (phone || state.phone);
-  if (!phone) {
-    link.classList.add("js-phone");     // номер із контактів оновиться, коли прийдуть дані
-    link.dataset.booking = "default";
-  }
-  link.append(icon("phone"), document.createTextNode(text));
-  return link;
-}
-
-function externalButton(text, href, iconName) {
-  const link = el("a", "btn btn--outline");
-  link.href = href;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.append(icon(iconName), document.createTextNode(text));
-  return link;
-}
-
-function buildCard(type, data) {
-  const cfg = SECTIONS[type];
-  const card = el("article", "card");
-  card.appendChild(createGallery(data, cfg));
-
-  const body = el("div", "card-body");
-  const title = data.title || "Без назви";
-  const href = cfg.detail
-    ? "article.html?type=" + enc(cfg.key) + "&id=" + enc(data.id || "")
-    : data.link;
-
-  /* заголовок-посилання розтягується на всю картку (див. .card-link::after) */
-  const heading = el("h3");
-  if (href) {
-    const link = el("a", "card-link", title);
-    link.href = href;
-    if (href.startsWith("https://")) {
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.appendChild(el("span", "sr-only", " (відкриється в новій вкладці)"));
+    const play = el("button", "video-play");
+    play.type = "button";
+    play.setAttribute("aria-label", "Відтворити відео: " + label);
+    if (video.thumb) {
+      const cover = document.createElement("img");
+      cover.src = video.thumb;
+      cover.alt = "";
+      cover.loading = "lazy";
+      cover.decoding = "async";
+      cover.referrerPolicy = "no-referrer";
+      cover.onerror = () => cover.remove();          // немає обкладинки — лишається темне тло
+      play.appendChild(cover);
     }
-    heading.appendChild(link);
-  } else {
-    heading.textContent = title;
-  }
-  body.appendChild(heading);
+    const badge = el("span", "video-badge");
+    badge.appendChild(icon("play"));
+    play.append(badge, el("span", "video-chip", video.label));
 
-  const chips = buildChips(type, data);
-  if (chips.length) {
-    const meta = el("div", "meta");
-    chips.forEach(chip => {
-      const node = el("span", "chip" + (chip.accent ? " chip--accent" : ""));
-      if (chip.iconName) node.appendChild(icon(chip.iconName));
-      node.appendChild(document.createTextNode(chip.text));
-      meta.appendChild(node);
+    play.addEventListener("click", () => {
+      const player = document.createElement("iframe");
+      player.src = video.embed;
+      player.title = label;
+      player.allow = "accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen";
+      player.allowFullscreen = true;
+      player.referrerPolicy = "strict-origin-when-cross-origin";
+      frame.replaceChildren(player);
+      player.focus();
     });
-    body.appendChild(meta);
+    frame.appendChild(play);
+
+    const caption = el("figcaption", "video-caption");
+    const link = linkButton("Дивитися на " + video.label, video.watch, "", "arrow-up-right", true);
+    link.appendChild(el("span", "sr-only", " (відкриється в новій вкладці)"));
+    caption.append(document.createTextNode("Не відтворюється? "), link);
+
+    item.append(frame, caption);
+    return item;
   }
 
-  if (data.description) body.appendChild(el("p", "card-description", data.description));
-
-  const actions = el("div", "actions");
-
-  if (href) {
-    const more = el("span", "more", cfg.cta);
-    more.setAttribute("aria-hidden", "true");
-    more.appendChild(icon(cfg.detail ? "arrow" : "arrow-up-right"));
-    actions.appendChild(more);
+  /* Facebook: оригінал допису показується одразу — віджет вантажиться, щойно блок наближається
+     до екрана (з запасом у 800 px, тож відвідувач бачить уже готовий допис).
+     SDK підключається один раз на сторінку. Якщо його заблоковано (блокувальник реклами,
+     захист від стеження) або допис недоступний — показуємо посилання на оригінал. */
+  let facebookSdk = null;
+  function loadFacebookSdk() {
+    if (facebookSdk) return facebookSdk;
+    facebookSdk = new Promise((resolve, reject) => {
+      if (window.FB && window.FB.XFBML) { resolve(window.FB); return; }
+      if (!document.getElementById("fb-root")) {
+        const root = document.createElement("div");
+        root.id = "fb-root";
+        document.body.appendChild(root);
+      }
+      const script = document.createElement("script");
+      const timer = setTimeout(() => { script.remove(); reject(new Error("timeout")); }, 12000);
+      window.fbAsyncInit = () => {
+        clearTimeout(timer);
+        try { window.FB.init({ xfbml: false, version: "v25.0" }); resolve(window.FB); } catch (error) { reject(error); }
+      };
+      script.async = true;
+      script.crossOrigin = "anonymous";
+      script.src = "https://connect.facebook.net/uk_UA/sdk.js";
+      script.onerror = () => { clearTimeout(timer); script.remove(); reject(new Error("blocked")); };
+      document.head.appendChild(script);
+    });
+    facebookSdk.catch(() => { facebookSdk = null; });       // після збою можна спробувати ще раз
+    return facebookSdk;
   }
 
-  if (type === "tour") actions.appendChild(phoneButton(data.phone, "Записатися", true));
-  if ((type === "food" || type === "stay") && data.phone) {
-    actions.appendChild(phoneButton(data.phone, "Зателефонувати", false));
+  function whenNearViewport(node, callback) {
+    if (!("IntersectionObserver" in window)) { callback(); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); callback(); }
+    }, { rootMargin: "800px 0px" });
+    observer.observe(node);
   }
-  if (type === "project" && data.link) actions.appendChild(externalButton("Відкрити проєкт", data.link, "arrow-up-right"));
-  if (data.mapLink) actions.appendChild(externalButton("На карті", data.mapLink, "pin"));
 
-  if (actions.childNodes.length) body.appendChild(actions);
+  function facebookItem(post, label) {
+    const item = el("div", "social-embed");
+    const frame = el("div", "social-frame");
+    frame.setAttribute("role", "group");
+    frame.setAttribute("aria-label", label);
+    const isVideo = post.kind === "video";
 
-  card.appendChild(body);
-  return card;
-}
+    // Підпис із посиланням на оригінал — під віджетом (у запасному варіанті таке посилання є в самій картці)
+    const caption = el("p", "social-caption");
+    const original = linkButton("Відкрити оригінал у Facebook", post.url, "", "arrow-up-right", true);
+    original.appendChild(el("span", "sr-only", " (відкриється в новій вкладці)"));
+    caption.append(document.createTextNode("Не відображається? "), original);
 
-/* ---------- Стани блоку: скелетон, повідомлення, помилка ---------- */
+    function showFallback(problem) {
+      caption.hidden = true;
+      frame.classList.remove("is-live");
+      frame.removeAttribute("aria-busy");
+      const card = el("div", "social-facade");
+      const badge = el("span", "social-badge");
+      badge.appendChild(icon("facebook"));
+      card.append(
+        badge,
+        el("h3", "", isVideo ? "Відео опубліковано у Facebook" : "Допис опубліковано у Facebook"),
+        el("p", "social-error", problem)
+      );
 
-function renderSkeleton(root) {
-  root.setAttribute("aria-busy", "true");
-  root.replaceChildren(...Array.from({ length: 3 }, () => {
-    const card = el("div", "card skeleton");
-    card.setAttribute("aria-hidden", "true");
-    const body = el("div", "card-body");
-    body.append(el("div", "sk sk-title"), el("div", "sk sk-line"), el("div", "sk sk-line"), el("div", "sk sk-line short"));
-    card.append(el("div", "sk sk-media"), body);
-    return card;
-  }));
-}
+      const actions = el("div", "social-actions");
+      const retry = el("button", "btn");
+      retry.type = "button";
+      retry.append(document.createTextNode("Спробувати ще раз"), icon("arrow"));
+      retry.addEventListener("click", () => { retry.disabled = true; mount(); });
+      const open = linkButton(isVideo ? "Дивитися у Facebook" : "Відкрити у Facebook", post.url, "btn btn--outline", "arrow-up-right", true);
+      open.appendChild(el("span", "sr-only", " (відкриється в новій вкладці)"));
+      actions.append(retry, open);
+      card.appendChild(actions);
+      frame.replaceChildren(card);
+    }
 
-function renderMessage(root, text, retry, retryLabel) {
-  root.removeAttribute("aria-busy");
-  const note = el("div", "empty");
-  note.appendChild(el("p", "", text));
-  if (retry) {
-    note.setAttribute("role", "alert");
-    const button = el("button", "btn btn--outline", retryLabel || "Спробувати ще раз");
+    function mount() {
+      caption.hidden = false;
+      frame.classList.add("is-live");
+      frame.setAttribute("aria-busy", "true");
+
+      const status = el("p", "social-status", "Завантажуємо " + (isVideo ? "відео" : "допис") + " з Facebook…");
+      status.setAttribute("role", "status");
+      const live = el("div", "social-live");
+      frame.replaceChildren(status, live);
+
+      loadFacebookSdk().then(FB => {
+        const width = Math.round(Math.min(750, Math.max(350, frame.getBoundingClientRect().width)));
+        const box = document.createElement("div");
+        box.className = isVideo ? "fb-video" : "fb-post";
+        box.dataset.href = post.url;
+        box.dataset.width = String(width);
+        if (isVideo) { box.dataset.allowfullscreen = "true"; box.dataset.showText = "false"; }
+        else box.dataset.showText = "true";
+        live.appendChild(box);
+        FB.XFBML.parse(live);
+
+        // Facebook сам не повідомляє про збій — чекаємо ознаку «віджет намальовано» не довше 12 с
+        const started = Date.now();
+        const watch = setInterval(() => {
+          if (!frame.isConnected) { clearInterval(watch); return; }
+          if (box.getAttribute("fb-xfbml-state") === "rendered") {
+            clearInterval(watch);
+            status.remove();
+            frame.removeAttribute("aria-busy");
+          } else if (Date.now() - started > 12000) {
+            clearInterval(watch);
+            showFallback("Не вдалося показати " + (isVideo ? "відео" : "допис") + " тут. Можливо, він не публічний або його вилучено, чи браузер блокує віджети Facebook.");
+          }
+        }, 300);
+      }).catch(() => {
+        showFallback("Не вдалося підключитися до Facebook. Можливо, браузер або блокувальник реклами не дозволяє його віджети.");
+      });
+    }
+
+    // Стартуємо вже після того, як блок потрапив у документ
+    frame.classList.add("is-live");
+    frame.appendChild(el("p", "social-status", "Завантажуємо " + (isVideo ? "відео" : "допис") + " з Facebook…"));
+    item.append(frame, caption);
+    setTimeout(() => whenNearViewport(item, mount), 0);
+    return item;
+  }
+
+  function fact(iconName, label, value) {
+    const node = el("div", "fact");
+    const symbol = el("span", "fact-icon");
+    symbol.appendChild(icon(iconName));
+    const body = el("div");
+    body.append(el("div", "fact-label", label), el("div", "fact-value", value));
+    node.append(symbol, body);
+    return node;
+  }
+
+  // Окремий номер для запису — лише коли він відрізняється від номера центру.
+  // Тоді кнопка в картці веде саме на нього; інакше не дублюємо той самий номер.
+  // Викликається і після відмальовування матеріалу, і після завантаження контактів (що прийде пізніше).
+  function applyBooking() {
+    const call = $("contact-call"), note = $("contact-card-text"), center = $("contact-phone");
+    if (!call || !note || !center) return;
+    const centerDigits = (center.textContent || "").replace(/\D/g, "");
+    const own = bookingPhone && bookingPhone.replace(/\D/g, "") !== centerDigits;
+    call.classList.toggle("js-phone", !own);       // щоб загальний номер центру не перезаписав цей
+    call.href = "tel:" + (own ? bookingPhone : makePhone(center.textContent) || center.textContent.replace(/[^\d+]/g, ""));
+    call.querySelector("span").textContent = own ? "Записатися: " + formatPhone(bookingPhone) : "Зателефонувати";
+    note.textContent = own
+      ? "Для запису на цю екскурсію зателефонуйте за номером нижче. З інших питань звертайтеся до центру — його номер у контактах."
+      : DEFAULT_CARD_TEXT;
+  }
+
+  // +380673004470 → +38 067 300 4470 (як у контактах центру); інші формати лишаються як є
+  function formatPhone(phone) {
+    const digits = String(phone).replace(/\D/g, "");
+    return /^380\d{9}$/.test(digits) ? `+38 ${digits.slice(2, 5)} ${digits.slice(5, 8)} ${digits.slice(8)}` : String(phone);
+  }
+
+  function linkButton(label, href, className, iconName, external) {
+    const link = el("a", className);
+    link.href = href;
+    if (external) { link.target = "_blank"; link.rel = "noopener noreferrer"; }
+    link.append(document.createTextNode(label));
+    if (iconName) link.appendChild(icon(iconName));
+    return link;
+  }
+
+  function parseRoute(data) {
+    let stops = data.route || data.stops || [];
+    if (typeof stops === "string") stops = stops.split(/\n+/);
+    if (!Array.isArray(stops)) return [];
+
+    return stops.map((stop, index) => {
+      if (typeof stop === "string") {
+        const [title, ...rest] = stop.split("|");
+        return { title: text(title), description: text(rest.join("|")) };
+      }
+      if (stop && typeof stop === "object") {
+        return { title: text(stop.title || stop.name) || "Зупинка " + (index + 1), description: text(stop.description || stop.text) };
+      }
+      return null;
+    }).filter(stop => stop && (stop.title || stop.description));
+  }
+
+  function shareButton() {
+    const button = el("button", "btn btn--outline");
     button.type = "button";
-    button.addEventListener("click", retry);
-    note.appendChild(button);
+    const label = el("span", "", "Поділитися");
+    label.setAttribute("aria-live", "polite");
+    button.append(icon("share"), label);
+
+    let timer = 0;
+    button.addEventListener("click", async () => {
+      const shareData = { title: document.title, url: location.href };
+      if (navigator.share) {
+        try { await navigator.share(shareData); } catch { /* користувач закрив вікно */ }
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(location.href);
+        label.textContent = "Посилання скопійовано";
+        clearTimeout(timer);
+        timer = setTimeout(() => { label.textContent = "Поділитися"; }, 2500);
+      } catch {
+        window.prompt("Скопіюйте посилання:", location.href);
+      }
+    });
+    return button;
   }
-  root.replaceChildren(note);
-}
 
-function renderCards(type, items, root) {
-  const cfg = SECTIONS[type];
-  root = root || $(cfg.root);
-  if (!items.length) {
-    renderMessage(root, cfg.empty);
-    return;
-  }
-  root.removeAttribute("aria-busy");
-  root.replaceChildren(...items.map(item => buildCard(type, item)));
-}
+  /* ================= Стани: помилка ================= */
 
-/* Завантажує розділ у контейнер: скелетон → картки → помилка з повтором.
-   options: root, limit, search, onItems(items) — власний рендер (каталог), onFail(error) */
-function mountSection(type, options = {}) {
-  const cfg = SECTIONS[type];
-  const root = options.root || $(cfg.root);
+  function showState(title, message, retry) {
+    document.title = title + " — Звягель Туристичний";
+    setRobots("noindex, follow");
+    $("related").hidden = true;
+    root.removeAttribute("aria-busy");
 
-  loadCollection(type, {
-    limit: options.limit || 0,
-    search: !!options.search,
-    onLoading: () => renderSkeleton(root),
-    onData: options.onItems || (items => renderCards(type, items, root)),
-    onError: (error, hadCache) => {
-      if (hadCache) return;
-      const retry = window.firebase ? () => mountSection(type, options) : () => location.reload();
-      renderMessage(root, "Не вдалося завантажити дані. Перевірте з’єднання та спробуйте ще раз.", retry);
-      if (options.onFail) options.onFail(error);
+    const panel = el("div", "state");
+    const symbol = el("div", "state-icon");
+    symbol.appendChild(icon("alert"));
+    const actions = el("div", "state-actions");
+
+    if (retry) {
+      const again = el("button", "btn", "Спробувати ще раз");
+      again.type = "button";
+      again.addEventListener("click", retry);
+      actions.appendChild(again);
     }
-  });
-}
+    actions.appendChild(linkButton(cfg ? "До розділу «" + cfg.plural + "»" : "На головну",
+      cfg ? catalogUrl : "index.html", "btn btn--outline"));
 
-/* ---------- Контакти (спільні для головної та сторінки матеріалу) ---------- */
-
-function setPhone(rawPhone) {
-  const phone = makePhone(rawPhone);
-  if (!phone) return;
-  state.phone = phone;
-  document.querySelectorAll("a.js-phone").forEach(link => { link.href = "tel:" + phone; });
-}
-
-function applyContacts(data) {
-  setText("contacts-title", data.title);
-  setText("contact-address", data.address);
-  setText("contact-hours", data.hours);
-  setText("contact-extra", data.extra);
-
-  if (data.phone) {
-    const phoneLink = $("contact-phone");
-    if (phoneLink) phoneLink.textContent = data.phone;
-    setPhone(data.phone);
+    panel.append(symbol, el("h1", "", title), el("p", "", message), actions);
+    const wrap = el("div", "container state-wrap");
+    wrap.appendChild(panel);
+    root.replaceChildren(wrap);
   }
 
-  const email = $("contact-email");
-  if (email && data.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
-    email.textContent = data.email;
-    email.href = "mailto:" + data.email;
-  }
+  /* ================= Рендер матеріалу ================= */
 
-  const facebook = safeHttps(data.facebook);
-  const instagram = safeHttps(data.instagram);
-  if (facebook && $("contact-facebook")) $("contact-facebook").href = facebook;
-  if (instagram && $("contact-instagram")) $("contact-instagram").href = instagram;
-}
+  function render(data) {
+    const title = text(pick(data, "title", "name")) || "Без назви";
+    const images = [...new Set(
+      [pick(data, "image", "mainImage", "photo"), ...(Array.isArray(data.images) ? data.images : [])].map(safeHttps).filter(Boolean)
+    )];
+    photos = images.map((url, index) => ({ url, alt: title + " — фото " + (index + 1) }));
 
-/* ---------- Керування <head> для сторінок, що змінюють вміст ---------- */
+    // Основний текст: повний (body) → опис → решта. Вступ — короткий підзаголовок/анонс; дублікати прибираємо.
+    const main = text(pick(data, "body", "details", "fullDescription", "longDescription", "description", "content", "summary"));
+    let lead = text(pick(data, "subtitle", "shortDescription", "summary"));
+    if (!lead && text(data.body) && text(data.description)) lead = text(data.description);
+    if (flat(lead) === flat(main)) lead = "";
 
-function setMeta({ title, description, path }) {
-  if (title) document.title = title;
-  if (description) {
-    const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.content = description;
-  }
-  if (path !== undefined) {
-    let canonical = document.querySelector('link[rel="canonical"]');
-    if (!canonical) {
-      canonical = document.createElement("link");
-      canonical.rel = "canonical";
-      document.head.appendChild(canonical);
+    const videos = ZV.parseVideos(data.videos);
+    // typeof — на випадок, коли браузер ще тримає у кеші старий site.js без parseFacebook
+    const facebookPost = type === "news" && typeof ZV.parseFacebook === "function" ? ZV.parseFacebook(data.facebook) : null;
+    const ownPhone = makePhone(pick(data, "phone", "booking"));
+    const bookingNote = text(data.booking).replace(/\+?[\d\s().-]{9,}/g, "").trim().length >= 8 ? text(data.booking) : "";
+    const mapLink = safeHttps(pick(data, "mapLink", "map"));
+    const externalLink = safeHttps(pick(data, "link", "url"));
+    const labels = LABELS[type];
+
+    /* --- Головний блок --- */
+    const hero = el("section", "hero on-dark article-hero");
+    const inner = el("div", "container hero-inner");
+    const heroText = el("div", "hero-text");
+
+    const crumbs = el("ol", "crumbs");
+    const crumb = (content, href) => {
+      const item = el("li");
+      if (href) item.appendChild(linkButton(content, href, ""));
+      else { item.textContent = content; item.setAttribute("aria-current", "page"); }
+      return item;
+    };
+    const nav = el("nav");
+    nav.setAttribute("aria-label", "Навігація");
+    crumbs.append(crumb("Головна", "index.html#home"), crumb(cfg.plural, catalogUrl), crumb(title));
+    nav.appendChild(crumbs);
+
+    heroText.append(nav, el("p", "eyebrow", cfg.plural), el("h1", "", title));
+    if (lead) heroText.appendChild(el("p", "hero-lead", lead.length > 900 ? lead.slice(0, 899).trimEnd() + "…" : lead));
+
+    const actions = el("div", "hero-actions");
+    actions.append(
+      linkButton(labels.cta, "#contacts", "btn", "arrow-down"),
+      linkButton("Усі: " + cfg.plural, catalogUrl, "btn btn--light")
+    );
+    heroText.appendChild(actions);
+
+    const photo = el("div", "hero-photo");
+    if (images.length) {
+      const first = photoButton(0, true);
+      first.firstChild.onerror = () => { photo.replaceChildren(placeholderBlock()); };
+      photo.appendChild(first);
+      if (images.length > 1) {
+        const badge = el("span", "photo-badge", "1 / " + images.length);
+        badge.insertBefore(icon("image"), badge.firstChild);
+        photo.appendChild(badge);
+      }
+    } else {
+      photo.appendChild(placeholderBlock());
     }
-    canonical.href = SITE_URL + path;
+    inner.append(heroText, photo);
+    hero.appendChild(inner);
+
+    function placeholderBlock() {
+      const block = el("div", "placeholder");
+      block.append(
+        icon(cfg.icon),
+        el("span", "placeholder-title", "Фото відсутнє"),
+        el("span", "placeholder-hint", "Відвідайте інші вкладки сайту або зв’яжіться з нами")
+      );
+      return block;
+    }
+
+    /* --- Ключові факти --- */
+    const facts = el("div", "facts");
+    if (type === "tour") {
+      facts.append(
+        fact("clock", "Тривалість", text(data.duration) || "Уточнюйте"),
+        fact("users", "Формат", text(data.format) || "За домовленістю"),
+        fact("ticket", "Вартість", formatPrice(data.price) || "Уточнюйте"),
+        fact("pin", "Місце початку", text(pick(data, "startPoint", "address")) || "Уточнюйте")
+      );
+    } else if (type === "place") {
+      if (text(data.address)) facts.appendChild(fact("pin", "Адреса", text(data.address)));
+      const hours = text(pick(data, "hours", "schedule"));
+      if (hours) facts.appendChild(fact("clock", "Графік відвідування", hours));
+    } else if (type === "news" && text(data.date)) {
+      facts.appendChild(fact("calendar", "Дата публікації", formatDate(data.date)));
+    }
+
+    /* --- Опис і бічна картка --- */
+    const textSection = el("section", "page-section alt");
+    const grid = el("div", "container content-grid");
+    const body = el("article", "description");
+    body.append(el("p", "eyebrow", type === "tour" ? "Досвід і враження" : "Дізнайтеся більше"));
+    body.append(el("h2", "", { tour: "Про екскурсію", place: "Про локацію", news: "Деталі новини", project: "Про проєкт" }[type]));
+
+    const parts = paragraphs(main);
+    if (parts.length) parts.forEach(part => body.appendChild(el("p", "", part)));
+    else body.appendChild(el("p", "", facebookPost
+      ? "Цей матеріал опубліковано у Facebook — перегляньте його нижче."
+      : "Детальний опис цього матеріалу незабаром буде додано."));
+    if (externalLink) body.appendChild(linkButton("Детальніше на сайті", externalLink, "btn btn--outline", "arrow-up-right", true));
+    const audioLink = safeHttps(pick(data, "audioGuideUrl", "audioUrl"));
+    if (audioLink && audioLink !== externalLink) body.appendChild(linkButton("Слухати аудіогід", audioLink, "btn btn--outline", "arrow-up-right", true));
+
+    const side = el("aside", "info-panel sidebar");
+    const sideIcon = el("div", "side-icon");
+    sideIcon.appendChild(icon(cfg.icon));
+    side.append(sideIcon, el("h3", "", "Відкрийте Звягель"),
+      el("p", "", "Дізнавайтеся більше про історію, культурну спадщину, туристичні маршрути та цікаві місця Звягеля."));
+
+    if (type === "tour" && ownPhone) {
+      const phoneRow = el("p", "side-phone");
+      phoneRow.appendChild(icon("phone"));
+      phoneRow.appendChild(linkButton(formatPhone(ownPhone), "tel:" + ownPhone, ""));
+      side.appendChild(phoneRow);
+    }
+    if (type === "tour" && bookingNote) side.appendChild(el("p", "side-note", bookingNote));
+
+    const sideActions = el("div", "side-actions");
+    sideActions.appendChild(linkButton(labels.cta.replace("Записатися на екскурсію", "Записатися"), "#contacts", "btn", "arrow-down"));
+    if (mapLink) sideActions.appendChild(linkButton("Відкрити на карті", mapLink, "btn btn--outline", "arrow-up-right", true));
+    sideActions.appendChild(shareButton());
+    side.appendChild(sideActions);
+
+    grid.append(body, side);
+    textSection.appendChild(grid);
+
+    /* --- Складання сторінки --- */
+    const blocks = [hero];
+    if (facts.childNodes.length) {
+      const factsSection = el("section", "facts-section");
+      const factsBox = el("div", "container");
+      factsBox.appendChild(facts);
+      factsSection.appendChild(factsBox);
+      blocks.push(factsSection);
+    }
+    blocks.push(textSection);
+
+    // Фони секцій чергуються: текст — сірий, далі білий/сірий/білий…
+    let gray = true;
+    const nextSection = () => { gray = !gray; return el("section", "page-section" + (gray ? " alt" : "")); };
+
+    if (facebookPost) {
+      const section = nextSection();
+      section.id = "facebook";
+      const container = el("div", "container");
+      const isVideo = facebookPost.kind === "video";
+      container.append(
+        el("p", "eyebrow", "Допис у соцмережі"),
+        el("h2", "", isVideo ? "Відео у Facebook" : "Оригінал у Facebook"),
+        facebookItem(facebookPost, title + (isVideo ? " — відео у Facebook" : " — допис у Facebook"))
+      );
+      section.appendChild(container);
+      blocks.push(section);
+    }
+
+    if (videos.length) {
+      const section = nextSection();
+      section.id = "videos";
+      const container = el("div", "container");
+      const grid = el("div", "video-grid" + (videos.length === 1 ? " is-single" : ""));
+      videos.forEach((video, index) => {
+        grid.appendChild(videoItem(video, title + " — відео" + (videos.length > 1 ? " " + (index + 1) : "")));
+      });
+      container.append(el("p", "eyebrow", "Дивіться на відео"), el("h2", "", "Відео"), grid);
+      section.appendChild(container);
+      blocks.push(section);
+    }
+
+    const stops = parseRoute(data);
+    if (stops.length) {
+      const section = nextSection();
+      const container = el("div", "container");
+      const list = el("ol", "route-list");
+      stops.forEach((stop, index) => {
+        const item = el("li", "route-stop");
+        const details = el("div");
+        details.appendChild(el("div", "route-title", stop.title));
+        if (stop.description) details.appendChild(el("p", "route-description", stop.description));
+        item.append(el("div", "route-number", index + 1), details);
+        list.appendChild(item);
+      });
+      container.append(el("p", "eyebrow", "Крок за кроком"), el("h2", "", "Маршрут"), list);
+      section.appendChild(container);
+      blocks.push(section);
+    }
+
+    if (images.length > 1) {                       // одне фото вже є в головному блоці — дублювати його не потрібно
+      const section = nextSection();
+      const container = el("div", "container");
+      const grid = el("div", "photo-grid");
+      images.forEach((url, index) => {
+        const item = el("div", "photo-item");
+        const button = photoButton(index, false);
+        button.firstChild.onerror = () => item.remove();
+        item.appendChild(button);
+        grid.appendChild(item);
+      });
+      container.append(el("p", "eyebrow", "Атмосфера міста"), el("h2", "", "Фотогалерея"), grid);
+      section.appendChild(container);
+      blocks.push(section);
+    }
+
+    root.replaceChildren(...blocks);
+    root.removeAttribute("aria-busy");
+    $("related").classList.toggle("alt", !gray);    // не зливається з попередньою секцією
+
+    /* --- Контакти під конкретний матеріал --- */
+    $("contact-heading").textContent = type === "tour" ? "Записатися на екскурсію" : "Зв’яжіться з нами";
+    if (labels.intro) $("contact-intro").textContent = labels.intro;
+
+    bookingPhone = type === "tour" ? ownPhone : "";
+    applyBooking();
+
+    applySeo(data, { title, lead, main, images, videos });
+    showRelated();
   }
-}
 
-/* ---------- Спільна ініціалізація сторінки ---------- */
+  /* ================= Схожі матеріали ================= */
 
-function init() {
-  // шапка стає «скляною», щойно сторінку прокрутили
-  const header = document.querySelector(".site-header");
-  if (header) {
-    const syncHeader = () => header.classList.toggle("is-scrolled", window.scrollY > 8);
-    syncHeader();
-    window.addEventListener("scroll", syncHeader, { passive: true });
+  function showRelated() {
+    const section = $("related");
+    ZV.loadCollection(type, {
+      limit: 4,
+      onData: items => {
+        const others = items.filter(item => item.id !== id).slice(0, 3);
+        if (!others.length) { section.hidden = true; return; }
+        $("related-title").textContent = LABELS[type].related;
+        $("related-all").href = catalogUrl;
+        $("related-list").replaceChildren(...others.map(item => ZV.buildCard(type, item)));
+        section.hidden = false;
+      }
+    });
   }
 
-  const year = $("year");
-  if (year) year.textContent = new Date().getFullYear();
+  /* ================= Завантаження ================= */
 
-  const backTop = $("backTop");
-  if (backTop) {
-    backTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: scrollBehavior() }));
-    window.addEventListener("scroll", () => {
-      backTop.classList.toggle("visible", window.scrollY > 450);
-    }, { passive: true });
+  async function load() {
+    if (!cfg) {
+      showState("Невідомий розділ", "У посиланні вказано розділ, якого не існує. Поверніться на головну й відкрийте матеріал ще раз.");
+      return;
+    }
+    if (!id) {
+      showState("Матеріал не вказано", "У посиланні немає ідентифікатора запису. Поверніться до розділу й відкрийте потрібний матеріал ще раз.");
+      return;
+    }
+
+    try {
+      const snapshot = await ZV.getDb().collection(cfg.collection).doc(id).get();
+      const data = snapshot.exists ? snapshot.data() : null;
+
+      if (!data || data.published !== true) {
+        showState("Матеріал не знайдено", "Цього матеріалу немає або його ще не опубліковано. Перевірте посилання або поверніться до розділу.");
+        return;
+      }
+      render(data);
+    } catch (error) {
+      // Правила Firestore не відрізняють «не існує» від «не опубліковано»: обидва випадки — permission-denied.
+      if (error && error.code === "permission-denied") {
+        showState("Матеріал не знайдено", "Цього матеріалу немає або його ще не опубліковано. Перевірте посилання або поверніться до розділу.");
+        return;
+      }
+      console.error("Firestore/" + cfg.collection + ":", error);
+      showState("Не вдалося відкрити сторінку", "Перевірте інтернет-з’єднання й спробуйте ще раз.",
+        window.firebase ? load : () => location.reload());
+    }
   }
 
-  // На комп’ютері tel: марний: «Записатися» веде до контактів (на цій чи на головній сторінці).
-  // На телефоні лишається звичайний дзвінок.
-  document.addEventListener("click", event => {
-    const link = event.target.closest("a[data-booking]");
-    if (!link || !finePointer.matches) return;
-    event.preventDefault();
-    const contacts = $("contacts");
-    if (contacts) contacts.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
-    else location.href = "index.html#contacts";
-  });
-}
-
-window.ZV = {
-  SECTIONS, SITE_URL, typeByKey, state,
-  $, el, icon, enc, scrollBehavior, reducedMotion,
-  safeHttps, pick, clip, setText, plain,
-  parseDate, formatDate, formatPrice, makePhone,
-  parseVideo, parseVideos, MAX_VIDEOS, parseFacebook,
-  cache, getDb,
-  toCardData, sortCards, loadCollection, loadDoc,
-  buildCard, renderSkeleton, renderMessage, renderCards, mountSection,
-  setPhone, applyContacts, setMeta, init
-};
-})();
+  load();
+});
+</script>
+</body>
+</html>
