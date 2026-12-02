@@ -240,8 +240,34 @@ html.lock { overflow: hidden; }
   font-weight: 600;
   pointer-events: none;
 }
-.video-caption { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 10px; color: var(--muted); font-size: 14px; }
-.video-caption a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--navy); font-weight: 600; }
+.video-caption, .social-caption { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+.video-caption a, .social-caption a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--navy); font-weight: 600; }
+
+/* ----- Допис Facebook («репост»): спершу картка, віджет Facebook вантажиться лише після кліку ----- */
+.social-embed { max-width: 680px; min-width: 0; margin-top: 24px; }
+.social-frame {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.social-facade { display: grid; justify-items: start; gap: 14px; padding: clamp(20px, 4vw, 32px); }
+.social-badge { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: #1877f2; color: #fff; }
+.social-badge .icon { width: 26px; height: 26px; }
+.social-facade h3 { margin: 0; font-family: var(--font-head); font-size: 1.25rem; line-height: 1.25; color: var(--navy); }
+.social-facade p { margin: 0; max-width: 52ch; color: var(--muted); }
+.social-facade .social-error { color: #8a3a00; font-weight: 600; }
+.social-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.social-frame.is-live { border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+.social-status { margin: 0; padding: 28px 8px; color: var(--muted); text-align: center; }
+.social-live { min-width: 0; }
+@media (max-width: 600px) {
+  /* Мінімальна ширина віджета Facebook — 350 px: на телефонах даємо йому всю ширину екрана.
+     Бічні поля контейнера на цій ширині — 14 px (див. design.css), тому й виліт такий самий. */
+  .social-frame.is-live { margin-inline: -14px; }
+}
 
 /* ----- Перегляд фото (нативний <dialog>: фокус, Esc і «ловушка» Tab вже вбудовані) ----- */
 .lightbox {
@@ -669,6 +695,125 @@ document.addEventListener("DOMContentLoaded", () => {
     return item;
   }
 
+  /* Facebook: SDK вантажимо один раз і лише після кліку «Показати допис».
+     Якщо його заблоковано (блокувальник реклами, захист від стеження) — показуємо посилання на оригінал. */
+  let facebookSdk = null;
+  function loadFacebookSdk() {
+    if (facebookSdk) return facebookSdk;
+    facebookSdk = new Promise((resolve, reject) => {
+      if (window.FB && window.FB.XFBML) { resolve(window.FB); return; }
+      if (!document.getElementById("fb-root")) {
+        const root = document.createElement("div");
+        root.id = "fb-root";
+        document.body.appendChild(root);
+      }
+      const script = document.createElement("script");
+      const timer = setTimeout(() => { script.remove(); reject(new Error("timeout")); }, 12000);
+      window.fbAsyncInit = () => {
+        clearTimeout(timer);
+        try { window.FB.init({ xfbml: false, version: "v25.0" }); resolve(window.FB); } catch (error) { reject(error); }
+      };
+      script.async = true;
+      script.crossOrigin = "anonymous";
+      script.src = "https://connect.facebook.net/uk_UA/sdk.js";
+      script.onerror = () => { clearTimeout(timer); script.remove(); reject(new Error("blocked")); };
+      document.head.appendChild(script);
+    });
+    facebookSdk.catch(() => { facebookSdk = null; });       // після збою можна спробувати ще раз
+    return facebookSdk;
+  }
+
+  function facebookItem(post, label) {
+    const item = el("div", "social-embed");
+    const frame = el("div", "social-frame");
+    frame.setAttribute("role", "group");
+    frame.setAttribute("aria-label", label);
+    const isVideo = post.kind === "video";
+
+    // Підпис із посиланням на оригінал з’являється, коли віджет уже на сторінці
+    // (поки показана картка-заглушка, таке саме посилання є в ній самій)
+    const caption = el("p", "social-caption");
+    caption.hidden = true;
+
+    function openLink(className) {
+      const link = linkButton(isVideo ? "Дивитися у Facebook" : "Відкрити у Facebook", post.url, className, "arrow-up-right", true);
+      link.appendChild(el("span", "sr-only", " (відкриється в новій вкладці)"));
+      return link;
+    }
+
+    function showFacade(problem) {
+      caption.hidden = true;
+      frame.classList.remove("is-live");
+      frame.removeAttribute("aria-busy");
+      const facade = el("div", "social-facade");
+      const badge = el("span", "social-badge");
+      badge.appendChild(icon("facebook"));
+      facade.append(
+        badge,
+        el("h3", "", isVideo ? "Відео опубліковано у Facebook" : "Допис опубліковано у Facebook"),
+        el("p", "", "Щоб побачити його тут, натисніть кнопку. Тоді завантажиться віджет Facebook, який може збирати дані про відвідувача, тому до кліку він не підключається.")
+      );
+      if (problem) facade.appendChild(el("p", "social-error", problem));
+
+      const actions = el("div", "social-actions");
+      const show = el("button", "btn");
+      show.type = "button";
+      show.append(document.createTextNode(problem ? "Спробувати ще раз" : (isVideo ? "Показати відео" : "Показати допис")), icon("play"));
+      show.addEventListener("click", () => mount(show));
+      actions.append(show, openLink("btn btn--outline"));
+      facade.appendChild(actions);
+      frame.replaceChildren(facade);
+    }
+
+    function mount(trigger) {
+      trigger.disabled = true;
+      caption.hidden = false;
+      frame.classList.add("is-live");
+      frame.setAttribute("aria-busy", "true");
+
+      const status = el("p", "social-status", "Завантажуємо " + (isVideo ? "відео" : "допис") + " з Facebook…");
+      status.setAttribute("role", "status");
+      const live = el("div", "social-live");
+      frame.replaceChildren(status, live);
+
+      loadFacebookSdk().then(FB => {
+        const width = Math.round(Math.min(750, Math.max(350, frame.getBoundingClientRect().width)));
+        const box = document.createElement("div");
+        box.className = isVideo ? "fb-video" : "fb-post";
+        box.dataset.href = post.url;
+        box.dataset.width = String(width);
+        if (isVideo) { box.dataset.allowfullscreen = "true"; box.dataset.showText = "false"; }
+        else box.dataset.showText = "true";
+        live.appendChild(box);
+        FB.XFBML.parse(live);
+
+        // Facebook сам не повідомляє про збій — чекаємо ознаку «віджет намальовано» не довше 12 с
+        const started = Date.now();
+        const watch = setInterval(() => {
+          if (!frame.isConnected) { clearInterval(watch); return; }
+          if (box.getAttribute("fb-xfbml-state") === "rendered") {
+            clearInterval(watch);
+            status.remove();
+            frame.removeAttribute("aria-busy");
+          } else if (Date.now() - started > 12000) {
+            clearInterval(watch);
+            showFacade("Не вдалося показати допис тут. Можливо, він не публічний або його вилучено, чи браузер блокує віджети Facebook.");
+          }
+        }, 300);
+      }).catch(() => {
+        showFacade("Не вдалося підключитися до Facebook. Можливо, браузер або блокувальник реклами не дозволяє його віджети.");
+      });
+    }
+
+    const original = linkButton("Відкрити оригінал у Facebook", post.url, "", "arrow-up-right", true);
+    original.appendChild(el("span", "sr-only", " (відкриється в новій вкладці)"));
+    caption.append(document.createTextNode("Не відображається? "), original);
+
+    showFacade("");
+    item.append(frame, caption);
+    return item;
+  }
+
   function fact(iconName, label, value) {
     const node = el("div", "fact");
     const symbol = el("span", "fact-icon");
@@ -797,6 +942,8 @@ document.addEventListener("DOMContentLoaded", () => {
     if (flat(lead) === flat(main)) lead = "";
 
     const videos = ZV.parseVideos(data.videos);
+    // typeof — на випадок, коли браузер ще тримає у кеші старий site.js без parseFacebook
+    const facebookPost = type === "news" && typeof ZV.parseFacebook === "function" ? ZV.parseFacebook(data.facebook) : null;
     const ownPhone = makePhone(pick(data, "phone", "booking"));
     const bookingNote = text(data.booking).replace(/\+?[\d\s().-]{9,}/g, "").trim().length >= 8 ? text(data.booking) : "";
     const mapLink = safeHttps(pick(data, "mapLink", "map"));
@@ -878,7 +1025,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const parts = paragraphs(main);
     if (parts.length) parts.forEach(part => body.appendChild(el("p", "", part)));
-    else body.appendChild(el("p", "", "Детальний опис цього матеріалу незабаром буде додано."));
+    else body.appendChild(el("p", "", facebookPost
+      ? "Цей матеріал опубліковано у Facebook — перегляньте його нижче."
+      : "Детальний опис цього матеріалу незабаром буде додано."));
     if (externalLink) body.appendChild(linkButton("Детальніше на сайті", externalLink, "btn btn--outline", "arrow-up-right", true));
     const audioLink = safeHttps(pick(data, "audioGuideUrl", "audioUrl"));
     if (audioLink && audioLink !== externalLink) body.appendChild(linkButton("Слухати аудіогід", audioLink, "btn btn--outline", "arrow-up-right", true));
@@ -920,6 +1069,20 @@ document.addEventListener("DOMContentLoaded", () => {
     // Фони секцій чергуються: текст — сірий, далі білий/сірий/білий…
     let gray = true;
     const nextSection = () => { gray = !gray; return el("section", "page-section" + (gray ? " alt" : "")); };
+
+    if (facebookPost) {
+      const section = nextSection();
+      section.id = "facebook";
+      const container = el("div", "container");
+      const isVideo = facebookPost.kind === "video";
+      container.append(
+        el("p", "eyebrow", "Допис у соцмережі"),
+        el("h2", "", isVideo ? "Відео у Facebook" : "Оригінал у Facebook"),
+        facebookItem(facebookPost, title + (isVideo ? " — відео у Facebook" : " — допис у Facebook"))
+      );
+      section.appendChild(container);
+      blocks.push(section);
+    }
 
     if (videos.length) {
       const section = nextSection();
