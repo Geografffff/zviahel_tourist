@@ -439,9 +439,14 @@ async function loadDoc(name, apply) {
 
 /* ---------- Картки ---------- */
 
+/* Заглушка, коли фото немає (або воно не завантажилось): значок розділу + коротке пояснення */
 function placeholder(cfg) {
   const node = el("div", "placeholder");
-  node.appendChild(icon(cfg.icon));
+  node.append(
+    icon(cfg.icon),
+    el("span", "placeholder-title", "Фото відсутнє"),
+    el("span", "placeholder-hint", "Відвідайте інші вкладки сайту або зв’яжіться з нами")
+  );
   return node;
 }
 
