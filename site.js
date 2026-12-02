@@ -252,6 +252,66 @@ function parseVideos(list) {
   return out;
 }
 
+/* ---------- Допис Facebook («репост» у новинах) ----------
+   У базі лежить лише посилання на публічний допис або відео. Тут воно перевіряється й
+   зводиться до чистої адреси https://www.facebook.com/… (без трекінгових параметрів).
+   Ніякого чужого HTML на сайт не потрапляє: вбудовування створюється лише з цієї адреси.
+   Ця ж логіка продубльована в admin.html (адмінка не залежить від site.js). */
+
+const FB_HOSTS = new Set(["facebook.com", "fb.com"]);
+const FB_NAME = "[^/\\s]+";
+
+function parseFacebook(value) {
+  let url;
+  try { url = new URL(String(value || "").trim()); } catch { return null; }
+  if (url.protocol !== "https:" || url.username || url.password) return null;
+
+  const host = url.hostname.toLowerCase().replace(/^(www|m|mbasic|web|touch)\./, "");
+  if (!FB_HOSTS.has(host)) return null;
+
+  const path = url.pathname.replace(/\/{2,}/g, "/").replace(/\/+$/, "");
+  const param = name => (url.searchParams.get(name) || "").trim();
+  const ID = /^[A-Za-z0-9_-]{5,120}$/;
+  const make = (kind, clean) => ({ kind, url: "https://www.facebook.com" + clean, label: "Facebook" });
+  let m;
+
+  // Допис сторінки чи профілю: /назва/posts/ID  (ID — число або pfbid…)
+  m = path.match(new RegExp("^/(" + FB_NAME + ")/posts/([^/]+)$"));
+  if (m && m[1] !== "groups" && ID.test(m[2])) return make("post", "/" + m[1] + "/posts/" + m[2]);
+
+  // Допис у групі: /groups/ГРУПА/posts/ID або /groups/ГРУПА/permalink/ID
+  m = path.match(new RegExp("^/groups/(" + FB_NAME + ")/(posts|permalink)/([^/]+)$"));
+  if (m && ID.test(m[3])) return make("post", "/groups/" + m[1] + "/" + m[2] + "/" + m[3]);
+
+  // Старий формат: /permalink.php?story_fbid=…&id=…  та  /story.php?story_fbid=…&id=…
+  if (path === "/permalink.php" || path === "/story.php") {
+    const story = param("story_fbid") || param("fbid");
+    const owner = param("id");
+    if (ID.test(story) && /^[A-Za-z0-9_.-]{3,120}$/.test(owner)) {
+      return make("post", "/permalink.php?story_fbid=" + encodeURIComponent(story) + "&id=" + encodeURIComponent(owner));
+    }
+    return null;
+  }
+
+  // Фото: /photo.php?fbid=…  /photo?fbid=…  /назва/photos/a.123/456
+  if (path === "/photo.php" || path === "/photo") {
+    const fbid = param("fbid");
+    return /^\d{5,30}$/.test(fbid) ? make("post", "/photo.php?fbid=" + fbid) : null;
+  }
+  m = path.match(new RegExp("^/(" + FB_NAME + ")/photos/(.+)$"));
+  if (m && /^[A-Za-z0-9._%/-]{3,200}$/.test(m[2])) return make("post", "/" + m[1] + "/photos/" + m[2]);
+
+  // Відео: /назва/videos/ID  /назва/videos/назва-відео/ID  /watch/?v=ID  /reel/ID
+  m = path.match(new RegExp("^/(" + FB_NAME + ")/videos/((?:[^/]+/)?\\d{5,30})$"));
+  if (m) return make("video", "/" + m[1] + "/videos/" + m[2]);
+  if (path === "/watch" && /^\d{5,30}$/.test(param("v"))) return make("video", "/watch/?v=" + param("v"));
+  m = path.match(/^\/reel\/(\d{5,30})$/);
+  if (m) return make("video", "/reel/" + m[1]);
+
+  // Короткі/«поширені» посилання (fb.watch, /share/…) не можна вбудувати: потрібне пряме
+  return null;
+}
+
 /* ---------- Кеш (localStorage може бути недоступний) ---------- */
 
 const cache = {
@@ -304,6 +364,7 @@ function toCardData(type, raw, options = {}) {
     created: String(pick(raw, "createdAt")),
     order: Number.isFinite(order) ? order : null,
     videoCount: parseVideos(raw.videos).length,
+    hasFacebook: type === "news" && !!parseFacebook(raw.facebook),
     phone: makePhone(pick(raw, "phone", "booking")),
     link: safeHttps(pick(raw, "link", "url")),
     mapLink: safeHttps(pick(raw, "mapLink", "map"))
@@ -422,7 +483,8 @@ function createGallery(data, cfg) {
   urls.forEach((url, index) => {
     const slide = el("div", "gallery-slide");
     const image = makeImage(url, title + " — фото " + (index + 1));
-    image.onerror = () => { image.onerror = null; slide.replaceChildren(placeholder(cfg)); };
+    // фото, що не завантажилось (наприклад, застаріле посилання), прибираємо з каруселі зовсім
+    image.onerror = () => { image.onerror = null; slide.remove(); refresh(); };
     slide.appendChild(image);
     track.appendChild(slide);
   });
@@ -431,9 +493,22 @@ function createGallery(data, cfg) {
   count.setAttribute("aria-hidden", "true");
 
   const sync = () => {
+    const total = track.children.length;
     const index = Math.round(track.scrollLeft / (track.clientWidth || 1));
-    count.textContent = (Math.min(index, urls.length - 1) + 1) + " / " + urls.length;
+    count.textContent = (Math.min(index, Math.max(total - 1, 0)) + 1) + " / " + total;
   };
+
+  // після кожного поламаного фото: лічильник оновлюється, а коли лишилось 0–1 фото — стрілки зникають
+  function refresh() {
+    const left = track.children.length;
+    if (!left) {                                   // жодне фото не завантажилось — звичайна заглушка
+      media.classList.remove("is-gallery");
+      media.replaceChildren(placeholder(cfg), label);
+      return;
+    }
+    media.querySelectorAll(".gallery-arrow, .gallery-count").forEach(node => { node.hidden = left < 2; });
+    sync();
+  }
 
   let frame = 0;
   track.addEventListener("scroll", () => {
@@ -487,6 +562,7 @@ function buildChips(type, data) {
     add("calendar", data.date ? formatDate(data.date) : "");
   }
   if (SECTIONS[type].detail) add("play", data.videoCount ? "Відео" : "");
+  if (type === "news") add("facebook", data.hasFacebook ? "Допис Facebook" : "");
   return chips;
 }
 
@@ -723,7 +799,7 @@ window.ZV = {
   $, el, icon, enc, scrollBehavior, reducedMotion,
   safeHttps, pick, clip, setText, plain,
   parseDate, formatDate, formatPrice, makePhone,
-  parseVideo, parseVideos, MAX_VIDEOS,
+  parseVideo, parseVideos, MAX_VIDEOS, parseFacebook,
   cache, getDb,
   toCardData, sortCards, loadCollection, loadDoc,
   buildCard, renderSkeleton, renderMessage, renderCards, mountSection,
