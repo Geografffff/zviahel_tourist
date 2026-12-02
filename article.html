@@ -77,6 +77,8 @@ html.lock { overflow: hidden; }
 }
 .hero-photo .placeholder { gap: 10px; padding: 24px; }
 .hero-photo .placeholder .icon { width: 72px; height: 72px; margin-bottom: 6px; }
+.hero-photo .placeholder-badge { width: 72px; height: 72px; margin-bottom: 6px; border-radius: 20px; }
+.hero-photo .placeholder .placeholder-badge .icon { width: 40px; height: 40px; }
 .hero-photo .placeholder-title { font-size: 1.5rem; }
 .hero-photo .placeholder-hint { max-width: 32ch; font-size: 1.0625rem; }
 
@@ -1002,6 +1004,17 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function placeholderBlock() {
       const block = el("div", "placeholder");
+      if (facebookPost) {                     // репост без фото: значок Facebook, оригінал — нижче на сторінці
+        block.classList.add("placeholder--facebook");
+        const badge = el("span", "placeholder-badge");
+        badge.appendChild(icon("facebook"));
+        block.append(
+          badge,
+          el("span", "placeholder-title", facebookPost.kind === "video" ? "Відео у Facebook" : "Допис у Facebook"),
+          el("span", "placeholder-hint", "Оригінал — нижче на цій сторінці")
+        );
+        return block;
+      }
       block.append(
         icon(cfg.icon),
         el("span", "placeholder-title", "Фото відсутнє"),
