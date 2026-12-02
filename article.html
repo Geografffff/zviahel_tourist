@@ -243,7 +243,7 @@ html.lock { overflow: hidden; }
 .video-caption, .social-caption { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0 0; color: var(--muted); font-size: 14px; }
 .video-caption a, .social-caption a { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; color: var(--navy); font-weight: 600; }
 
-/* ----- Допис Facebook («репост»): спершу картка, віджет Facebook вантажиться лише після кліку ----- */
+/* ----- Допис Facebook («репост»): віджет вантажиться, щойно блок наближається до екрана ----- */
 .social-embed { max-width: 680px; min-width: 0; margin-top: 24px; }
 .social-frame {
   min-width: 0;
@@ -261,7 +261,7 @@ html.lock { overflow: hidden; }
 .social-facade .social-error { color: #8a3a00; font-weight: 600; }
 .social-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
 .social-frame.is-live { border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
-.social-status { margin: 0; padding: 28px 8px; color: var(--muted); text-align: center; }
+.social-status { display: grid; place-items: center; min-height: 200px; margin: 0; padding: 28px 8px; color: var(--muted); text-align: center; }
 .social-live { min-width: 0; }
 @media (max-width: 600px) {
   /* Мінімальна ширина віджета Facebook — 350 px: на телефонах даємо йому всю ширину екрана.
@@ -695,8 +695,10 @@ document.addEventListener("DOMContentLoaded", () => {
     return item;
   }
 
-  /* Facebook: SDK вантажимо один раз і лише після кліку «Показати допис».
-     Якщо його заблоковано (блокувальник реклами, захист від стеження) — показуємо посилання на оригінал. */
+  /* Facebook: оригінал допису показується одразу — віджет вантажиться, щойно блок наближається
+     до екрана (з запасом у 800 px, тож відвідувач бачить уже готовий допис).
+     SDK підключається один раз на сторінку. Якщо його заблоковано (блокувальник реклами,
+     захист від стеження) або допис недоступний — показуємо посилання на оригінал. */
   let facebookSdk = null;
   function loadFacebookSdk() {
     if (facebookSdk) return facebookSdk;
@@ -723,6 +725,14 @@ document.addEventListener("DOMContentLoaded", () => {
     return facebookSdk;
   }
 
+  function whenNearViewport(node, callback) {
+    if (!("IntersectionObserver" in window)) { callback(); return; }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) { observer.disconnect(); callback(); }
+    }, { rootMargin: "800px 0px" });
+    observer.observe(node);
+  }
+
   function facebookItem(post, label) {
     const item = el("div", "social-embed");
     const frame = el("div", "social-frame");
@@ -730,43 +740,38 @@ document.addEventListener("DOMContentLoaded", () => {
     frame.setAttribute("aria-label", label);
     const isVideo = post.kind === "video";
 
-    // Підпис із посиланням на оригінал з’являється, коли віджет уже на сторінці
-    // (поки показана картка-заглушка, таке саме посилання є в ній самій)
+    // Підпис із посиланням на оригінал — під віджетом (у запасному варіанті таке посилання є в самій картці)
     const caption = el("p", "social-caption");
-    caption.hidden = true;
+    const original = linkButton("Відкрити оригінал у Facebook", post.url, "", "arrow-up-right", true);
+    original.appendChild(el("span", "sr-only", " (відкриється в новій вкладці)"));
+    caption.append(document.createTextNode("Не відображається? "), original);
 
-    function openLink(className) {
-      const link = linkButton(isVideo ? "Дивитися у Facebook" : "Відкрити у Facebook", post.url, className, "arrow-up-right", true);
-      link.appendChild(el("span", "sr-only", " (відкриється в новій вкладці)"));
-      return link;
-    }
-
-    function showFacade(problem) {
+    function showFallback(problem) {
       caption.hidden = true;
       frame.classList.remove("is-live");
       frame.removeAttribute("aria-busy");
-      const facade = el("div", "social-facade");
+      const card = el("div", "social-facade");
       const badge = el("span", "social-badge");
       badge.appendChild(icon("facebook"));
-      facade.append(
+      card.append(
         badge,
         el("h3", "", isVideo ? "Відео опубліковано у Facebook" : "Допис опубліковано у Facebook"),
-        el("p", "", "Щоб побачити його тут, натисніть кнопку. Тоді завантажиться віджет Facebook, який може збирати дані про відвідувача, тому до кліку він не підключається.")
+        el("p", "social-error", problem)
       );
-      if (problem) facade.appendChild(el("p", "social-error", problem));
 
       const actions = el("div", "social-actions");
-      const show = el("button", "btn");
-      show.type = "button";
-      show.append(document.createTextNode(problem ? "Спробувати ще раз" : (isVideo ? "Показати відео" : "Показати допис")), icon("play"));
-      show.addEventListener("click", () => mount(show));
-      actions.append(show, openLink("btn btn--outline"));
-      facade.appendChild(actions);
-      frame.replaceChildren(facade);
+      const retry = el("button", "btn");
+      retry.type = "button";
+      retry.append(document.createTextNode("Спробувати ще раз"), icon("arrow"));
+      retry.addEventListener("click", () => { retry.disabled = true; mount(); });
+      const open = linkButton(isVideo ? "Дивитися у Facebook" : "Відкрити у Facebook", post.url, "btn btn--outline", "arrow-up-right", true);
+      open.appendChild(el("span", "sr-only", " (відкриється в новій вкладці)"));
+      actions.append(retry, open);
+      card.appendChild(actions);
+      frame.replaceChildren(card);
     }
 
-    function mount(trigger) {
-      trigger.disabled = true;
+    function mount() {
       caption.hidden = false;
       frame.classList.add("is-live");
       frame.setAttribute("aria-busy", "true");
@@ -797,20 +802,19 @@ document.addEventListener("DOMContentLoaded", () => {
             frame.removeAttribute("aria-busy");
           } else if (Date.now() - started > 12000) {
             clearInterval(watch);
-            showFacade("Не вдалося показати допис тут. Можливо, він не публічний або його вилучено, чи браузер блокує віджети Facebook.");
+            showFallback("Не вдалося показати " + (isVideo ? "відео" : "допис") + " тут. Можливо, він не публічний або його вилучено, чи браузер блокує віджети Facebook.");
           }
         }, 300);
       }).catch(() => {
-        showFacade("Не вдалося підключитися до Facebook. Можливо, браузер або блокувальник реклами не дозволяє його віджети.");
+        showFallback("Не вдалося підключитися до Facebook. Можливо, браузер або блокувальник реклами не дозволяє його віджети.");
       });
     }
 
-    const original = linkButton("Відкрити оригінал у Facebook", post.url, "", "arrow-up-right", true);
-    original.appendChild(el("span", "sr-only", " (відкриється в новій вкладці)"));
-    caption.append(document.createTextNode("Не відображається? "), original);
-
-    showFacade("");
+    // Стартуємо вже після того, як блок потрапив у документ
+    frame.classList.add("is-live");
+    frame.appendChild(el("p", "social-status", "Завантажуємо " + (isVideo ? "відео" : "допис") + " з Facebook…"));
     item.append(frame, caption);
+    setTimeout(() => whenNearViewport(item, mount), 0);
     return item;
   }
 
