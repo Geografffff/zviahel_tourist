@@ -75,7 +75,10 @@ html.lock { overflow: hidden; }
   background: linear-gradient(135deg, #294b70, #071629);
   box-shadow: 0 20px 50px rgba(0,0,0,.25);
 }
-.hero-photo .placeholder .icon { width: 84px; height: 84px; }
+.hero-photo .placeholder { gap: 10px; padding: 24px; }
+.hero-photo .placeholder .icon { width: 72px; height: 72px; margin-bottom: 6px; }
+.hero-photo .placeholder-title { font-size: 1.5rem; }
+.hero-photo .placeholder-hint { max-width: 32ch; font-size: 1.0625rem; }
 
 .photo-open {
   display: block;
@@ -999,7 +1002,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function placeholderBlock() {
       const block = el("div", "placeholder");
-      block.appendChild(icon(cfg.icon));
+      block.append(
+        icon(cfg.icon),
+        el("span", "placeholder-title", "Фото відсутнє"),
+        el("span", "placeholder-hint", "Відвідайте інші вкладки сайту або зв’яжіться з нами")
+      );
       return block;
     }
 
