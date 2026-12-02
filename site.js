@@ -365,6 +365,7 @@ function toCardData(type, raw, options = {}) {
     order: Number.isFinite(order) ? order : null,
     videoCount: parseVideos(raw.videos).length,
     hasFacebook: type === "news" && !!parseFacebook(raw.facebook),
+    facebookKind: type === "news" ? (parseFacebook(raw.facebook) || {}).kind || "" : "",
     phone: makePhone(pick(raw, "phone", "booking")),
     link: safeHttps(pick(raw, "link", "url")),
     mapLink: safeHttps(pick(raw, "mapLink", "map"))
@@ -439,9 +440,21 @@ async function loadDoc(name, apply) {
 
 /* ---------- Картки ---------- */
 
-/* Заглушка, коли фото немає (або воно не завантажилось): значок розділу + коротке пояснення */
-function placeholder(cfg) {
+/* Заглушка, коли фото немає (або воно не завантажилось).
+   Звичайна: значок розділу + «Фото відсутнє». Для репосту з Facebook — значок Facebook + «Допис у Facebook». */
+function placeholder(cfg, data) {
   const node = el("div", "placeholder");
+  if (data && data.hasFacebook) {
+    node.classList.add("placeholder--facebook");
+    const badge = el("span", "placeholder-badge");
+    badge.appendChild(icon("facebook"));
+    node.append(
+      badge,
+      el("span", "placeholder-title", data.facebookKind === "video" ? "Відео у Facebook" : "Допис у Facebook"),
+      el("span", "placeholder-hint", "Відкрийте новину, щоб побачити оригінал")
+    );
+    return node;
+  }
   node.append(
     icon(cfg.icon),
     el("span", "placeholder-title", "Фото відсутнє"),
@@ -466,13 +479,13 @@ function createGallery(data, cfg) {
   const urls = data.images;
 
   if (!urls.length) {
-    media.append(placeholder(cfg), label);
+    media.append(placeholder(cfg, data), label);
     return media;
   }
 
   if (urls.length === 1) {
     const image = makeImage(urls[0], title);
-    image.onerror = () => { image.onerror = null; media.replaceChildren(placeholder(cfg), label); };
+    image.onerror = () => { image.onerror = null; media.replaceChildren(placeholder(cfg, data), label); };
     media.append(image, label);
     return media;
   }
@@ -508,7 +521,7 @@ function createGallery(data, cfg) {
     const left = track.children.length;
     if (!left) {                                   // жодне фото не завантажилось — звичайна заглушка
       media.classList.remove("is-gallery");
-      media.replaceChildren(placeholder(cfg), label);
+      media.replaceChildren(placeholder(cfg, data), label);
       return;
     }
     media.querySelectorAll(".gallery-arrow, .gallery-count").forEach(node => { node.hidden = left < 2; });
