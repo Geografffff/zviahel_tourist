@@ -440,27 +440,15 @@ async function loadDoc(name, apply) {
 
 /* ---------- Картки ---------- */
 
-/* Заглушка, коли фото немає (або воно не завантажилось).
-   Звичайна: значок розділу + «Фото відсутнє». Для репосту з Facebook — значок Facebook + «Допис у Facebook». */
-function placeholder(cfg, data) {
-  const node = el("div", "placeholder");
-  if (data && data.hasFacebook) {
-    node.classList.add("placeholder--facebook");
-    const badge = el("span", "placeholder-badge");
-    badge.appendChild(icon("facebook"));
-    node.append(
-      badge,
-      el("span", "placeholder-title", data.facebookKind === "video" ? "Відео у Facebook" : "Допис у Facebook"),
-      el("span", "placeholder-hint", "Відкрийте новину, щоб побачити оригінал")
-    );
-    return node;
-  }
-  node.append(
-    icon(cfg.icon),
-    el("span", "placeholder-title", "Фото відсутнє"),
-    el("span", "placeholder-hint", "Відвідайте інші вкладки сайту або зв’яжіться з нами")
-  );
-  return node;
+/* Текстова картка (коли фото немає або воно не завантажилось): замість великого блоку-заглушки —
+   невеликий значок розділу (для репосту — значок Facebook) і підпис над заголовком. */
+function textHead(cfg, data) {
+  const head = el("div", "card-head");
+  const badge = el("span", "card-badge");
+  badge.appendChild(icon(data.hasFacebook ? "facebook" : cfg.icon));
+  const kind = data.hasFacebook ? (data.facebookKind === "video" ? "Відео у Facebook" : "Допис у Facebook") : cfg.label;
+  head.append(badge, el("span", "card-kind", kind));
+  return head;
 }
 
 function makeImage(url, alt) {
@@ -472,20 +460,15 @@ function makeImage(url, alt) {
   return image;
 }
 
-function createGallery(data, cfg) {
+function createGallery(data, cfg, onEmpty) {
   const media = el("div", "card-media");
   const label = el("span", "card-label", cfg.label);
   const title = data.title || "Звягель";
   const urls = data.images;
 
-  if (!urls.length) {
-    media.append(placeholder(cfg, data), label);
-    return media;
-  }
-
   if (urls.length === 1) {
     const image = makeImage(urls[0], title);
-    image.onerror = () => { image.onerror = null; media.replaceChildren(placeholder(cfg, data), label); };
+    image.onerror = () => { image.onerror = null; onEmpty(); };
     media.append(image, label);
     return media;
   }
@@ -519,11 +502,7 @@ function createGallery(data, cfg) {
   // після кожного поламаного фото: лічильник оновлюється, а коли лишилось 0–1 фото — стрілки зникають
   function refresh() {
     const left = track.children.length;
-    if (!left) {                                   // жодне фото не завантажилось — звичайна заглушка
-      media.classList.remove("is-gallery");
-      media.replaceChildren(placeholder(cfg, data), label);
-      return;
-    }
+    if (!left) { onEmpty(); return; }              // жодне фото не завантажилось — текстова картка
     media.querySelectorAll(".gallery-arrow, .gallery-count").forEach(node => { node.hidden = left < 2; });
     sync();
   }
@@ -607,9 +586,30 @@ function externalButton(text, href, iconName) {
 function buildCard(type, data) {
   const cfg = SECTIONS[type];
   const card = el("article", "card");
-  card.appendChild(createGallery(data, cfg));
-
   const body = el("div", "card-body");
+  card.appendChild(body);
+
+  /* Без фото (або фото не завантажились) картка стає текстовою: без великого блоку-заглушки */
+  let media = null;
+  function toTextCard() {
+    if (media) { media.remove(); media = null; }
+    card.classList.add("card--text");
+    if (data.hasFacebook) {
+      card.classList.add("card--facebook");
+      const chip = body.querySelector('[data-chip="facebook"]');       // значок Facebook уже є вгорі картки
+      if (chip) {
+        const meta = chip.parentNode;
+        chip.remove();
+        if (!meta.children.length) meta.remove();
+      }
+    }
+    if (!body.querySelector(".card-head")) body.prepend(textHead(cfg, data));
+  }
+  if (data.images.length) {
+    media = createGallery(data, cfg, toTextCard);
+    card.prepend(media);
+  }
+
   const title = data.title || "Без назви";
   const href = cfg.detail
     ? "article.html?type=" + enc(cfg.key) + "&id=" + enc(data.id || "")
@@ -636,7 +636,7 @@ function buildCard(type, data) {
     const meta = el("div", "meta");
     chips.forEach(chip => {
       const node = el("span", "chip" + (chip.accent ? " chip--accent" : ""));
-      if (chip.iconName) node.appendChild(icon(chip.iconName));
+      if (chip.iconName) { node.appendChild(icon(chip.iconName)); node.dataset.chip = chip.iconName; }
       node.appendChild(document.createTextNode(chip.text));
       meta.appendChild(node);
     });
@@ -663,7 +663,7 @@ function buildCard(type, data) {
 
   if (actions.childNodes.length) body.appendChild(actions);
 
-  card.appendChild(body);
+  if (!data.images.length) toTextCard();
   return card;
 }
 
