@@ -136,14 +136,67 @@
 .tourist-map-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
 .tourist-map-actions { margin: 16px 0 0; }
 
+/* ----- Слайдер «Останні новини» ----- */
+/* відступ зверху дає блок швидких переходів */
+.news-slider { padding-top: 0; }
+.slider-tools { display: flex; flex: none; align-items: center; gap: 12px; }
+.slider-nav { display: flex; gap: 8px; }
+.slider-btn {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 2px solid var(--navy);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--navy);
+  cursor: pointer;
+  transition: background .2s, color .2s, opacity .2s;
+}
+.slider-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.slider-btn[aria-disabled="true"] { opacity: .35; cursor: default; }
+@media (hover: hover) { .slider-btn:not([aria-disabled="true"]):hover { background: var(--navy); color: #fff; } }
+
+.slider-track {
+  --gap: 24px;
+  --per: 3;
+  --slide-w: calc((100% - (var(--per) - 1) * var(--gap)) / var(--per));
+  display: flex;
+  gap: var(--gap);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 6px;
+  scrollbar-width: none;
+  /* запас навколо, щоб не обрізались тінь і підйом картки при наведенні */
+  padding: 10px 6px 30px;
+  margin: -10px -6px -30px;
+}
+.slider-track::-webkit-scrollbar { display: none; }
+.slider-track:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; border-radius: var(--radius); }
+.slider-track > .slide, .slider-track > .skeleton { flex: 0 0 var(--slide-w); min-width: 0; scroll-snap-align: start; }
+.slider-track > .slide { display: flex; }
+.slider-track > .slide > .card { flex: 1 1 auto; }
+.slider-track > .empty { flex: 1 1 100%; }
+
+.slider-progress { position: relative; height: 4px; margin-top: 6px; overflow: hidden; border-radius: 4px; background: var(--line); }
+.slider-progress span { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; border-radius: 4px; background: var(--orange); transition: left .12s linear, width .12s linear; }
+
 /* ----- Адаптивність ----- */
 @media (max-width: 990px) {
   .quick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .split, .split--map { grid-template-columns: 1fr; }
+  .slider-track { --per: 2; }
 }
 
 @media (max-width: 600px) {
   .hero-actions .btn { flex: 1 1 100%; max-width: 340px; }
+
+  /* на телефоні видно край наступної картки — це підказка, що слайдер гортається */
+  .slider-track { --gap: 14px; --slide-w: 84%; }
+  .slider-tools { width: 100%; }
+  .slider-tools .btn { flex: 1 1 auto; }
 
   .quick { margin-top: -52px; }
   .quick-grid { gap: 10px; }
@@ -179,10 +232,10 @@
 
     <div class="header-right" id="headerRight">
       <nav class="main-nav" aria-label="Головна навігація">
+        <a class="nav-link" href="#news">Новини</a>
         <a class="nav-link" href="#about">Про місто</a>
         <a class="nav-link" href="#tours">Екскурсії</a>
         <a class="nav-link" href="#places">Цікавинки</a>
-        <a class="nav-link" href="#news">Новини</a>
         <a class="nav-link" href="#projects">Проєкти</a>
         <a class="nav-link" href="#contacts">Контакти</a>
       </nav>
@@ -244,6 +297,30 @@
     </div>
   </section>
 
+  <!-- Останні новини: слайдер. Тексти (#news-title, #news-intro) можна змінити в адмінці, розділ «Головна» -->
+  <section class="page-section news-slider" id="news" aria-labelledby="news-title">
+    <div class="container">
+      <div class="section-heading">
+        <div class="heading-copy">
+          <p class="eyebrow">Будьте в курсі</p>
+          <h2 id="news-title">Останні новини</h2>
+          <p class="intro" id="news-intro">Новини туристичного центру та події міста.</p>
+        </div>
+        <div class="slider-tools">
+          <div class="slider-nav" id="news-nav" hidden>
+            <button type="button" class="slider-btn" id="news-prev" aria-label="Попередні новини" aria-controls="news-list" aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg></button>
+            <button type="button" class="slider-btn" id="news-next" aria-label="Наступні новини" aria-controls="news-list"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
+          </div>
+          <a class="btn btn--outline" href="catalog.html?section=news">Усі новини <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow"/></svg></a>
+        </div>
+      </div>
+      <div class="slider">
+        <div id="news-list" class="slider-track" role="region" aria-roledescription="карусель" aria-label="Останні новини" tabindex="0"></div>
+        <div class="slider-progress" id="news-progress" aria-hidden="true" hidden><span></span></div>
+      </div>
+    </div>
+  </section>
+
   <section class="page-section alt" id="about" aria-labelledby="about-title">
     <div class="container split">
       <div>
@@ -290,20 +367,6 @@
         <a class="btn btn--outline" href="catalog.html?section=places">Усі цікавинки <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow"/></svg></a>
       </div>
       <div id="places-list" class="cards"></div>
-    </div>
-  </section>
-
-  <section class="page-section" id="news" aria-labelledby="news-title">
-    <div class="container">
-      <div class="section-heading">
-        <div class="heading-copy">
-          <p class="eyebrow">Будьте в курсі</p>
-          <h2 id="news-title">Новини та оголошення</h2>
-          <p class="intro" id="news-intro">Новини туристичного центру та події міста.</p>
-        </div>
-        <a class="btn btn--outline" href="catalog.html?section=news">Усі новини <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow"/></svg></a>
-      </div>
-      <div id="news-list" class="cards"></div>
     </div>
   </section>
 
@@ -667,6 +730,100 @@ document.addEventListener("DOMContentLoaded", () => {
     if (directionsLink) $("directions-link").href = directionsLink;
   }
 
+  /* ================= СЛАЙДЕР «ОСТАННІ НОВИНИ» ================= */
+
+  const NEWS_IN_SLIDER = 8;
+
+  function initNewsSlider() {
+    const track = $("news-list");
+    const nav = $("news-nav");
+    const prev = $("news-prev");
+    const next = $("news-next");
+    const bar = $("news-progress");
+    const thumb = bar.firstElementChild;
+    let frame = 0;
+
+    const setDisabled = (button, disabled) => button.setAttribute("aria-disabled", String(disabled));
+    const showTools = visible => { nav.hidden = !visible; bar.hidden = !visible; };
+
+    // відстань між початками сусідніх слайдів (разом із проміжком)
+    function stepSize() {
+      const slides = track.querySelectorAll(".slide");
+      if (slides.length > 1) return slides[1].offsetLeft - slides[0].offsetLeft;
+      return slides[0] ? slides[0].offsetWidth : track.clientWidth;
+    }
+    const perView = () => Math.max(1, Math.round(track.clientWidth / (stepSize() || 1)));
+
+    function update() {
+      frame = 0;
+      const max = track.scrollWidth - track.clientWidth;
+      const scrollable = max > 2 && !!track.querySelector(".slide");
+      showTools(scrollable);
+      if (!scrollable) return;
+      setDisabled(prev, track.scrollLeft <= 2);
+      setDisabled(next, track.scrollLeft >= max - 2);
+      thumb.style.width = Math.max(10, track.clientWidth / track.scrollWidth * 100) + "%";
+      thumb.style.left = track.scrollLeft / track.scrollWidth * 100 + "%";
+    }
+    const queueUpdate = () => { if (!frame) frame = requestAnimationFrame(update); };
+
+    function go(direction) {
+      const max = track.scrollWidth - track.clientWidth;
+      const target = track.scrollLeft + direction * perView() * stepSize();
+      track.scrollTo({ left: Math.max(0, Math.min(max, target)), behavior: scrollBehavior() });
+    }
+
+    prev.addEventListener("click", () => { if (prev.getAttribute("aria-disabled") !== "true") go(-1); });
+    next.addEventListener("click", () => { if (next.getAttribute("aria-disabled") !== "true") go(1); });
+    track.addEventListener("scroll", queueUpdate, { passive: true });
+    track.addEventListener("keydown", event => {
+      if (event.target !== track) return;                 // стрілки всередині картки не перехоплюємо
+      const max = track.scrollWidth - track.clientWidth;
+      if (event.key === "ArrowRight") go(1);
+      else if (event.key === "ArrowLeft") go(-1);
+      else if (event.key === "Home") track.scrollTo({ left: 0, behavior: scrollBehavior() });
+      else if (event.key === "End") track.scrollTo({ left: max, behavior: scrollBehavior() });
+      else return;
+      event.preventDefault();
+    });
+    window.addEventListener("resize", queueUpdate);
+    if ("ResizeObserver" in window) new ResizeObserver(queueUpdate).observe(track);
+
+    function render(items) {
+      track.removeAttribute("aria-busy");
+      if (!items.length) {
+        ZV.renderMessage(track, ZV.SECTIONS.news.empty);
+        showTools(false);
+        return;
+      }
+      const keep = track.scrollLeft;                      // оновлення даних не повинно збивати прокрутку
+      track.replaceChildren(...items.map((item, index) => {
+        const slide = ZV.el("div", "slide");
+        slide.setAttribute("role", "group");
+        slide.setAttribute("aria-roledescription", "слайд");
+        slide.setAttribute("aria-label", (index + 1) + " з " + items.length);
+        slide.appendChild(ZV.buildCard("news", item));
+        return slide;
+      }));
+      track.scrollLeft = keep;
+      update();
+    }
+
+    function load() {
+      ZV.loadCollection("news", {
+        limit: NEWS_IN_SLIDER,
+        onLoading: () => { ZV.renderSkeleton(track); showTools(false); },
+        onData: render,
+        onError: (error, hadCache) => {
+          if (hadCache) return;
+          showTools(false);
+          ZV.renderMessage(track, "Не вдалося завантажити новини. Перевірте з’єднання та спробуйте ще раз.", load);
+        }
+      });
+    }
+    load();
+  }
+
   /* ================= СТАРТ ================= */
 
   ZV.init();
@@ -678,7 +835,8 @@ document.addEventListener("DOMContentLoaded", () => {
   ZV.loadDoc("contacts", ZV.applyContacts);
   ZV.loadDoc("gettingHere", applyGettingHere);
 
-  Object.keys(ZV.SECTIONS).forEach(type => ZV.mountSection(type, { limit: 3 }));
+  initNewsSlider();
+  Object.keys(ZV.SECTIONS).filter(type => type !== "news").forEach(type => ZV.mountSection(type, { limit: 3 }));
 });
 </script>
 
