@@ -417,7 +417,7 @@ html.lock { overflow: hidden; }
           </div>
           <div class="contact-item contact-item--wide">
             <span class="ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-clock"/></svg></span>
-            <div><strong>Графік роботи</strong><span class="val" id="contact-hours">Пн–Пт, 09:00–18:00</span></div>
+            <div><strong>Графік роботи</strong><span class="val" id="contact-hours">Пн–Пт, 09:00–18:00</span><span class="status-pill" data-open-status hidden><span class="status-dot" aria-hidden="true"></span><span class="status-text"></span></span></div>
           </div>
         </div>
       </div>
@@ -573,7 +573,7 @@ document.addEventListener("DOMContentLoaded", () => {
     setOg("og:description", description);
     setOg("og:url", url);
     setOg("og:type", type === "news" ? "article" : "website");
-    setOg("og:image", ctx.images[0] || (ctx.videos[0] && ctx.videos[0].thumb) || "");
+    setOg("og:image", ctx.images[0] || (ctx.videos[0] && ctx.videos[0].thumb) || ZV.OG_IMAGE);
 
     $("ld-json").textContent = JSON.stringify(
       structuredData(data, { title: ctx.title, description, url, images: ctx.images.slice(0, 4), address: text(data.address) })
