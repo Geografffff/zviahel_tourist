@@ -22,6 +22,7 @@ const FIREBASE_CONFIG = {
 };
 
 const SITE_URL = "https://geografffff.github.io/zviahel_tourist/";   // для canonical
+const OG_IMAGE = SITE_URL + "og-default.jpg";   // картинка для посилань у Facebook/Telegram, коли в матеріалі немає свого фото
 const DEFAULT_PHONE = "+380673004470";   // запасний номер, поки не прийшли контакти з Firestore
 const CACHE_PREFIX = "zv.cache.v3.";
 const SPRITE = "icons.svg";
@@ -77,7 +78,7 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
 const scrollBehavior = () => (reducedMotion.matches ? "auto" : "smooth");
 
-const state = { phone: DEFAULT_PHONE };
+const state = { phone: DEFAULT_PHONE, hours: "" };
 let db = null;
 
 function el(tag, className, text) {
@@ -726,6 +727,132 @@ function mountSection(type, options = {}) {
   });
 }
 
+/* ---------- Графік роботи: «Зараз відчинено» ---------- */
+
+const DAY_WORDS = {
+  "пн": 1, "понеділок": 1, "вт": 2, "вівторок": 2, "ср": 3, "середа": 3, "середу": 3,
+  "чт": 4, "четвер": 4, "пт": 5, "п’ятниця": 5, "п’ятницю": 5, "пятниця": 5, "пятницю": 5, "п'ятниця": 5, "п'ятницю": 5,
+  "сб": 6, "субота": 6, "суботу": 6, "нд": 0, "неділя": 0, "неділю": 0
+};
+const DAY_RE = "(пн|понеділок|вт|вівторок|ср|середа|середу|чт|четвер|пт|п[’']?ятниця|п[’']?ятницю|сб|субота|суботу|нд|неділя|неділю)(?![а-яіїєґ])";
+const DAY_ACC = ["неділю", "понеділок", "вівторок", "середу", "четвер", "п’ятницю", "суботу"];
+const clock = (h, m) => Math.min(1440, Number(h) * 60 + Number(m || 0));
+const pad2 = number => String(number).padStart(2, "0");
+const fmtClock = minutes => pad2(Math.floor(minutes / 60) % 24) + ":" + pad2(minutes % 60);
+
+/* Текст графіка → розклад на тиждень: масив із 7 елементів (0 = неділя), у кожному — інтервали [початок, кінець] у хвилинах.
+   Розуміє «Пн–Пт, 09:00–18:00», «Пн–Пт 9–18; Сб 10:00–15:00», «щодня 10:00–19:00 (перерва 13:00–14:00)»,
+   «Нд — вихідний», «цілодобово». Якщо нічого не вдалося розібрати — повертає null (позначку не показуємо). */
+function parseHours(raw) {
+  const text = String(raw || "").toLowerCase().replace(/ /g, " ").replace(/[—−‒]/g, "–");
+  if (!text.trim()) return null;
+  const week = [null, null, null, null, null, null, null];
+  const all = [0, 1, 2, 3, 4, 5, 6];
+
+  if (/цілодобово|24\s*\/\s*7|24\s*години/.test(text) && !/\d{1,2}[:.]\d{2}\s*[-–]/.test(text)) {
+    return week.map(() => [[0, 1440]]);
+  }
+
+  for (let segment of text.split(/[;\n]+/)) {
+    // перерва віднімається від робочих годин
+    const breaks = [];
+    segment = segment.replace(/перерв[аиу]?\s*:?\s*(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})/g,
+      (_, a, b, c, d) => { breaks.push([clock(a, b), clock(c, d)]); return " "; });
+
+    // дні: «Пн–Пт», «Пн, Ср, Пт», «щодня»
+    let days = [];
+    if (/щодня|кожного дня|без вихідних/.test(segment)) days = all;
+    else {
+      const re = new RegExp(DAY_RE + "(?:\\s*[-–]\\s*" + DAY_RE + ")?", "g");
+      let match;
+      while ((match = re.exec(segment))) {
+        const from = DAY_WORDS[match[1].replace("'", "’")] ?? DAY_WORDS[match[1]];
+        if (match[2] === undefined) { days.push(from); continue; }
+        const to = DAY_WORDS[match[2].replace("'", "’")] ?? DAY_WORDS[match[2]];
+        for (let day = from, guard = 0; guard < 8; guard++, day = (day + 1) % 7) {
+          days.push(day);
+          if (day === to) break;
+        }
+      }
+    }
+
+    // години: «09:00–18:00» або «з 9 до 18»
+    const spans = [];
+    let t;
+    const timeRe = /(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})/g;
+    while ((t = timeRe.exec(segment))) spans.push([clock(t[1], t[2]), clock(t[3], t[4])]);
+    if (!spans.length) {
+      const shortRe = /(?:з\s*)?(\d{1,2})(?:[:.](\d{2}))?\s*(?:[-–]|до)\s*(\d{1,2})(?:[:.](\d{2}))?/g;
+      while ((t = shortRe.exec(segment))) spans.push([clock(t[1], t[2]), clock(t[3], t[4])]);
+    }
+
+    const closed = /вихідн|зачинен|не працю/.test(segment);
+    if (!spans.length && !(closed && days.length)) continue;
+    if (!days.length) days = all;
+
+    let parts = closed && !spans.length ? [] : spans.filter(([a, b]) => b > a);
+    for (const [bs, be] of breaks) {
+      parts = parts.flatMap(([a, b]) => {
+        if (be <= a || bs >= b) return [[a, b]];
+        const out = [];
+        if (bs > a) out.push([a, bs]);
+        if (be < b) out.push([be, b]);
+        return out;
+      });
+    }
+    days.forEach(day => { week[day] = parts; });
+  }
+
+  if (week.every(day => day === null)) return null;
+  return week.map(day => day || []);
+}
+
+/* Поточний день тижня та хвилини за київським часом (відвідувач може бути в іншому поясі) */
+function kyivClock(date) {
+  for (const zone of ["Europe/Kyiv", "Europe/Kiev"]) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-GB", { timeZone: zone, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+        .formatToParts(date);
+      const get = type => (parts.find(part => part.type === type) || {}).value;
+      const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
+      if (day >= 0) return { day, minutes: Number(get("hour")) * 60 + Number(get("minute")) };
+    } catch { /* пробуємо іншу назву зони */ }
+  }
+  return { day: date.getDay(), minutes: date.getHours() * 60 + date.getMinutes() };
+}
+
+/* { known, open, text } — text готовий для показу: «Зараз відчинено · до 18:00» */
+function openStatus(hoursText, date = new Date()) {
+  const week = parseHours(hoursText);
+  if (!week) return { known: false, open: false, text: "" };
+  const { day, minutes } = kyivClock(date);
+
+  const current = week[day].find(([from, to]) => minutes >= from && minutes < to);
+  if (current) {
+    return { known: true, open: true, text: current[1] >= 1440 ? "Зараз відчинено" : "Зараз відчинено · до " + fmtClock(current[1]) };
+  }
+  const later = week[day].find(([from]) => from > minutes);
+  if (later) return { known: true, open: false, text: "Зараз зачинено · відчинимось о " + fmtClock(later[0]) };
+  for (let step = 1; step <= 7; step++) {
+    const next = (day + step) % 7;
+    if (!week[next].length) continue;
+    const when = step === 1 ? "завтра" : "у " + DAY_ACC[next];
+    return { known: true, open: false, text: "Зараз зачинено · відчинимось " + when + " о " + fmtClock(week[next][0][0]) };
+  }
+  return { known: true, open: false, text: "Зараз зачинено" };
+}
+
+function updateOpenStatus() {
+  const result = openStatus(state.hours);
+  document.querySelectorAll("[data-open-status]").forEach(node => {
+    node.hidden = !result.known;
+    node.classList.toggle("is-open", result.open);
+    const label = node.querySelector(".status-text");
+    if (label) label.textContent = result.text;
+    node.title = "За графіком роботи; у святкові дні години можуть відрізнятися";
+  });
+}
+
 /* ---------- Контакти (спільні для головної та сторінки матеріалу) ---------- */
 
 function setPhone(rawPhone) {
@@ -740,6 +867,8 @@ function applyContacts(data) {
   setText("contact-address", data.address);
   setText("contact-hours", data.hours);
   setText("contact-extra", data.extra);
+  if (typeof data.hours === "string" && data.hours.trim()) state.hours = data.hours;
+  updateOpenStatus();
 
   if (data.phone) {
     const phoneLink = $("contact-phone");
@@ -778,6 +907,103 @@ function setMeta({ title, description, path }) {
   }
 }
 
+/* ---------- Кнопка «Подзвонити» (на телефоні) ---------- */
+
+function initCallButton() {
+  if (document.querySelector(".call-fab")) return;
+  const link = el("a", "call-fab js-phone");
+  link.href = "tel:" + state.phone;
+  link.setAttribute("aria-label", "Подзвонити до туристичного центру");
+  link.append(icon("phone"), el("span", "", "Подзвонити"));
+  document.body.appendChild(link);
+
+  // біля блоку контактів кнопка зайва — ховаємо
+  const contacts = $("contacts");
+  if (contacts && "IntersectionObserver" in window) {
+    new IntersectionObserver(entries => {
+      link.classList.toggle("is-hidden", entries.some(entry => entry.isIntersecting));
+    }).observe(contacts);
+  }
+}
+
+/* ---------- Статистика відвідувань (Google Analytics через Consent Mode) ----------
+   Дані дивимось у Firebase Console → Analytics або на analytics.google.com.
+   Поки відвідувач не дозволив — cookie для статистики вимкнені (режим «denied»). */
+
+const CONSENT_KEY = "zv.consent";
+const readConsent = () => { try { return localStorage.getItem(CONSENT_KEY); } catch { return null; } };
+const saveConsent = value => { try { localStorage.setItem(CONSENT_KEY, value); } catch { /* ігноруємо */ } };
+
+function track(name, params) {
+  if (typeof window.gtag === "function") window.gtag("event", name, params || {});
+}
+
+function showConsentNotice() {
+  if (document.querySelector(".consent")) return;
+  const box = el("div", "consent");
+  box.setAttribute("role", "region");
+  box.setAttribute("aria-label", "Статистика відвідувань");
+
+  const text = el("p", "consent-text", "Ми рахуємо відвідування сайту (Google Analytics), щоб знати, що цікавить гостей. Дозволити cookie для статистики?");
+  const actions = el("div", "consent-actions");
+  const allow = el("button", "btn", "Дозволити");
+  const deny = el("button", "btn btn--outline", "Ні, дякую");
+  allow.type = deny.type = "button";
+
+  const choose = value => {
+    saveConsent(value);
+    if (typeof window.gtag === "function") window.gtag("consent", "update", { analytics_storage: value });
+    box.remove();
+  };
+  allow.addEventListener("click", () => choose("granted"));
+  deny.addEventListener("click", () => choose("denied"));
+  actions.append(allow, deny);
+  box.append(text, actions);
+  document.body.appendChild(box);
+}
+
+function initAnalytics() {
+  const id = FIREBASE_CONFIG.measurementId;
+  const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  if (!id || (local && !window.ZV_FORCE_ANALYTICS) || navigator.doNotTrack === "1") return;
+
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function () { window.dataLayer.push(arguments); };
+  const saved = readConsent();
+  window.gtag("consent", "default", {
+    analytics_storage: saved === "granted" ? "granted" : "denied",
+    ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied"
+  });
+  window.gtag("js", new Date());
+  window.gtag("config", id, { allow_google_signals: false, allow_ad_personalization_signals: false });
+
+  const script = document.createElement("script");
+  script.async = true;
+  script.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(id);
+  document.head.appendChild(script);
+
+  // клік по телефону, пошті й соцмережах — найкорисніші «дії» для центру
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a[href]");
+    if (!link) return;
+    const href = link.getAttribute("href") || "";
+    if (href.startsWith("tel:")) track("phone_click");
+    else if (href.startsWith("mailto:")) track("email_click");
+    else if (/facebook\.com|instagram\.com/.test(link.hostname || "")) track("social_click", { network: /facebook/.test(link.hostname) ? "facebook" : "instagram" });
+  });
+
+  if (saved === null) setTimeout(showConsentNotice, 1500);
+
+  // змінити рішення можна будь-коли
+  const row = document.querySelector(".footer-row");
+  if (row && !row.querySelector(".consent-settings")) {
+    const button = el("button", "consent-settings", "Налаштування статистики");
+    button.type = "button";
+    button.addEventListener("click", showConsentNotice);
+    row.appendChild(button);
+  }
+}
+
 /* ---------- Спільна ініціалізація сторінки ---------- */
 
 function init() {
@@ -791,6 +1017,15 @@ function init() {
 
   const year = $("year");
   if (year) year.textContent = new Date().getFullYear();
+
+  // графік роботи з HTML (поки не прийшли контакти з бази) → позначка «Зараз відчинено»
+  const hoursNode = $("contact-hours");
+  if (hoursNode && !state.hours) state.hours = hoursNode.textContent;
+  updateOpenStatus();
+  setInterval(updateOpenStatus, 60000);
+
+  initCallButton();
+  initAnalytics();
 
   const backTop = $("backTop");
   if (backTop) {
@@ -818,6 +1053,7 @@ window.ZV = {
   safeHttps, pick, clip, setText, plain,
   parseDate, formatDate, formatPrice, makePhone,
   parseVideo, parseVideos, MAX_VIDEOS, parseFacebook,
+  parseHours, openStatus, updateOpenStatus, OG_IMAGE, track,
   cache, getDb,
   toCardData, sortCards, loadCollection, loadDoc,
   buildCard, renderSkeleton, renderMessage, renderCards, mountSection,
