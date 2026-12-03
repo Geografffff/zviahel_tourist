@@ -61,6 +61,7 @@ html.lock { overflow: hidden; }
   align-items: center;
   gap: clamp(24px, 4vw, 44px);
 }
+.hero-inner.is-text { grid-template-columns: minmax(0, 860px); }   /* без фото — текст на всю ширину */
 .hero-text { min-width: 0; }
 .article-hero h1 { margin: 0 0 18px; font-size: clamp(32px, 4.4vw, 52px); line-height: 1.1; }
 .hero-lead { margin: 0; color: #dbe4ef; font-size: 18px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
@@ -75,12 +76,6 @@ html.lock { overflow: hidden; }
   background: linear-gradient(135deg, #294b70, #071629);
   box-shadow: 0 20px 50px rgba(0,0,0,.25);
 }
-.hero-photo .placeholder { gap: 10px; padding: 24px; }
-.hero-photo .placeholder .icon { width: 72px; height: 72px; margin-bottom: 6px; }
-.hero-photo .placeholder-badge { width: 72px; height: 72px; margin-bottom: 6px; border-radius: 20px; }
-.hero-photo .placeholder .placeholder-badge .icon { width: 40px; height: 40px; }
-.hero-photo .placeholder-title { font-size: 1.5rem; }
-.hero-photo .placeholder-hint { max-width: 32ch; font-size: 1.0625rem; }
 
 .photo-open {
   display: block;
@@ -986,42 +981,23 @@ document.addEventListener("DOMContentLoaded", () => {
     );
     heroText.appendChild(actions);
 
-    const photo = el("div", "hero-photo");
+    // Фото немає (або воно не завантажилось) — верхній блок лише з текстом, без заглушки
+    inner.appendChild(heroText);
     if (images.length) {
+      const photo = el("div", "hero-photo");
       const first = photoButton(0, true);
-      first.firstChild.onerror = () => { photo.replaceChildren(placeholderBlock()); };
+      first.firstChild.onerror = () => { photo.remove(); inner.classList.add("is-text"); };
       photo.appendChild(first);
       if (images.length > 1) {
         const badge = el("span", "photo-badge", "1 / " + images.length);
         badge.insertBefore(icon("image"), badge.firstChild);
         photo.appendChild(badge);
       }
+      inner.appendChild(photo);
     } else {
-      photo.appendChild(placeholderBlock());
+      inner.classList.add("is-text");
     }
-    inner.append(heroText, photo);
     hero.appendChild(inner);
-
-    function placeholderBlock() {
-      const block = el("div", "placeholder");
-      if (facebookPost) {                     // репост без фото: значок Facebook, оригінал — нижче на сторінці
-        block.classList.add("placeholder--facebook");
-        const badge = el("span", "placeholder-badge");
-        badge.appendChild(icon("facebook"));
-        block.append(
-          badge,
-          el("span", "placeholder-title", facebookPost.kind === "video" ? "Відео у Facebook" : "Допис у Facebook"),
-          el("span", "placeholder-hint", "Оригінал — нижче на цій сторінці")
-        );
-        return block;
-      }
-      block.append(
-        icon(cfg.icon),
-        el("span", "placeholder-title", "Фото відсутнє"),
-        el("span", "placeholder-hint", "Відвідайте інші вкладки сайту або зв’яжіться з нами")
-      );
-      return block;
-    }
 
     /* --- Ключові факти --- */
     const facts = el("div", "facts");
