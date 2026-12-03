@@ -15,8 +15,10 @@
 <meta property="og:url" content="https://geografffff.github.io/zviahel_tourist/">
 <meta property="og:title" content="Звягель Туристичний — відкрий місто">
 <meta property="og:description" content="Екскурсії, історія міста, спадщина Лесі Українки, туристична карта та маршрути.">
-<!-- TODO: додайте <meta property="og:image" content="https://geografffff.github.io/zviahel_tourist/ВАШЕ-ФОТО-1200x630.jpg">,
-     тоді посилання на сайт у Facebook/Telegram виглядатимуть із картинкою. -->
+<meta property="og:image" content="https://geografffff.github.io/zviahel_tourist/og-default.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f58220'/%3E%3Cg fill='none' stroke='%2310213b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3Cpath d='m20.5 11.5-2.2 6.8-6.8 2.2 2.2-6.8z'/%3E%3C/g%3E%3C/svg%3E">
 
@@ -79,6 +81,7 @@
 .hero h1 { max-width: 820px; margin: 0 0 22px; font-size: clamp(36px, 5.6vw, 66px); line-height: 1.08; }
 .hero-lead { max-width: 650px; margin: 0 0 30px; color: #e4ebf5; font-size: clamp(16px, 1.8vw, 19px); line-height: 1.75; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.hero-status { margin-top: 22px; }
 
 /* ----- Швидкі переходи ----- */
 .quick { position: relative; z-index: 3; margin-top: -64px; padding-bottom: clamp(40px, 5vw, 60px); }
@@ -136,7 +139,7 @@
 .tourist-map-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
 .tourist-map-actions { margin: 16px 0 0; }
 
-/* ----- Слайдер «Останні новини» ----- */
+/* ----- Слайдери: новини, екскурсії, цікавинки, проєкти ----- */
 /* відступ зверху дає блок швидких переходів */
 .news-slider { padding-top: 0; }
 .slider-tools { display: flex; flex: none; align-items: center; gap: 12px; }
@@ -273,6 +276,7 @@
         <a class="btn" href="#tours">Обрати екскурсію <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow"/></svg></a>
         <a class="btn btn--light" href="#places">Відкрити місто</a>
       </div>
+      <a class="status-pill hero-status" href="#contacts" data-open-status hidden><span class="status-dot" aria-hidden="true"></span><span class="status-text"></span></a>
     </div>
   </section>
 
@@ -350,9 +354,18 @@
           <h2 id="tours-title">Екскурсії Звягелем</h2>
           <p class="intro" id="tours-intro">Обирайте маршрут, дізнавайтеся подробиці та записуйтеся до туристичного центру.</p>
         </div>
-        <a class="btn btn--outline" href="catalog.html?section=tours">Усі екскурсії <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow"/></svg></a>
+        <div class="slider-tools">
+          <div class="slider-nav" id="tours-nav" hidden>
+            <button type="button" class="slider-btn" id="tours-prev" aria-label="Попередні: екскурсії" aria-controls="tours-list" aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg></button>
+            <button type="button" class="slider-btn" id="tours-next" aria-label="Наступні: екскурсії" aria-controls="tours-list"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
+          </div>
+          <a class="btn btn--outline" href="catalog.html?section=tours">Усі екскурсії <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow"/></svg></a>
+        </div>
       </div>
-      <div id="tours-list" class="cards"></div>
+      <div class="slider">
+        <div id="tours-list" class="slider-track" role="region" aria-roledescription="карусель" aria-label="Екскурсії" tabindex="0"></div>
+        <div class="slider-progress" id="tours-progress" aria-hidden="true" hidden><span></span></div>
+      </div>
     </div>
   </section>
 
@@ -364,9 +377,18 @@
           <h2 id="places-title">Цікавинки Звягеля</h2>
           <p class="intro" id="places-intro">Історичні пам’ятки, культурні місця та особливі куточки міста.</p>
         </div>
-        <a class="btn btn--outline" href="catalog.html?section=places">Усі цікавинки <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow"/></svg></a>
+        <div class="slider-tools">
+          <div class="slider-nav" id="places-nav" hidden>
+            <button type="button" class="slider-btn" id="places-prev" aria-label="Попередні: цікавинки" aria-controls="places-list" aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg></button>
+            <button type="button" class="slider-btn" id="places-next" aria-label="Наступні: цікавинки" aria-controls="places-list"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
+          </div>
+          <a class="btn btn--outline" href="catalog.html?section=places">Усі цікавинки <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow"/></svg></a>
+        </div>
       </div>
-      <div id="places-list" class="cards"></div>
+      <div class="slider">
+        <div id="places-list" class="slider-track" role="region" aria-roledescription="карусель" aria-label="Цікавинки" tabindex="0"></div>
+        <div class="slider-progress" id="places-progress" aria-hidden="true" hidden><span></span></div>
+      </div>
     </div>
   </section>
 
@@ -378,9 +400,18 @@
           <h2 id="projects-title">Туристичні проєкти</h2>
           <p class="intro" id="projects-intro">Ініціативи, події та нові туристичні продукти, які відкривають Звягель по-новому.</p>
         </div>
-        <a class="btn btn--outline" href="catalog.html?section=projects">Усі проєкти <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow"/></svg></a>
+        <div class="slider-tools">
+          <div class="slider-nav" id="projects-nav" hidden>
+            <button type="button" class="slider-btn" id="projects-prev" aria-label="Попередні: проєкти" aria-controls="projects-list" aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg></button>
+            <button type="button" class="slider-btn" id="projects-next" aria-label="Наступні: проєкти" aria-controls="projects-list"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
+          </div>
+          <a class="btn btn--outline" href="catalog.html?section=projects">Усі проєкти <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow"/></svg></a>
+        </div>
       </div>
-      <div id="projects-list" class="cards"></div>
+      <div class="slider">
+        <div id="projects-list" class="slider-track" role="region" aria-roledescription="карусель" aria-label="Проєкти" tabindex="0"></div>
+        <div class="slider-progress" id="projects-progress" aria-hidden="true" hidden><span></span></div>
+      </div>
     </div>
   </section>
 
@@ -489,7 +520,7 @@
           </div>
           <div class="contact-item contact-item--wide">
             <span class="ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-clock"/></svg></span>
-            <div><strong>Графік роботи</strong><span class="val" id="contact-hours">Пн–Пт, 09:00–18:00</span></div>
+            <div><strong>Графік роботи</strong><span class="val" id="contact-hours">Пн–Пт, 09:00–18:00</span><span class="status-pill" data-open-status hidden><span class="status-dot" aria-hidden="true"></span><span class="status-text"></span></span></div>
           </div>
         </div>
       </div>
@@ -730,16 +761,19 @@ document.addEventListener("DOMContentLoaded", () => {
     if (directionsLink) $("directions-link").href = directionsLink;
   }
 
-  /* ================= СЛАЙДЕР «ОСТАННІ НОВИНИ» ================= */
+  /* ================= СЛАЙДЕРИ (новини, екскурсії, цікавинки, проєкти) ================= */
 
-  const NEWS_IN_SLIDER = 8;
+  const SLIDER_LIMIT = 8;
 
-  function initNewsSlider() {
-    const track = $("news-list");
-    const nav = $("news-nav");
-    const prev = $("news-prev");
-    const next = $("news-next");
-    const bar = $("news-progress");
+  /* Розмітка кожного слайдера має ідентифікатори <розділ>-list / -nav / -prev / -next / -progress */
+  function initSlider(type) {
+    const cfg = ZV.SECTIONS[type];
+    const prefix = cfg.key;
+    const track = $(prefix + "-list");
+    const nav = $(prefix + "-nav");
+    const prev = $(prefix + "-prev");
+    const next = $(prefix + "-next");
+    const bar = $(prefix + "-progress");
     const thumb = bar.firstElementChild;
     let frame = 0;
 
@@ -792,7 +826,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function render(items) {
       track.removeAttribute("aria-busy");
       if (!items.length) {
-        ZV.renderMessage(track, ZV.SECTIONS.news.empty);
+        ZV.renderMessage(track, cfg.empty);
         showTools(false);
         return;
       }
@@ -802,7 +836,7 @@ document.addEventListener("DOMContentLoaded", () => {
         slide.setAttribute("role", "group");
         slide.setAttribute("aria-roledescription", "слайд");
         slide.setAttribute("aria-label", (index + 1) + " з " + items.length);
-        slide.appendChild(ZV.buildCard("news", item));
+        slide.appendChild(ZV.buildCard(type, item));
         return slide;
       }));
       track.scrollLeft = keep;
@@ -810,14 +844,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function load() {
-      ZV.loadCollection("news", {
-        limit: NEWS_IN_SLIDER,
+      ZV.loadCollection(type, {
+        limit: SLIDER_LIMIT,
         onLoading: () => { ZV.renderSkeleton(track); showTools(false); },
         onData: render,
         onError: (error, hadCache) => {
           if (hadCache) return;
           showTools(false);
-          ZV.renderMessage(track, "Не вдалося завантажити новини. Перевірте з’єднання та спробуйте ще раз.", load);
+          ZV.renderMessage(track, "Не вдалося завантажити дані. Перевірте з’єднання та спробуйте ще раз.", load);
         }
       });
     }
@@ -835,8 +869,8 @@ document.addEventListener("DOMContentLoaded", () => {
   ZV.loadDoc("contacts", ZV.applyContacts);
   ZV.loadDoc("gettingHere", applyGettingHere);
 
-  initNewsSlider();
-  Object.keys(ZV.SECTIONS).filter(type => type !== "news").forEach(type => ZV.mountSection(type, { limit: 3 }));
+  ["news", "tour", "place", "project"].forEach(initSlider);
+  ["food", "stay"].forEach(type => ZV.mountSection(type, { limit: 3 }));
 });
 </script>
 
