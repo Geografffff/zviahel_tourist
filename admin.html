@@ -263,6 +263,7 @@ noscript p { padding: 16px; border-radius: 12px; background: var(--orange-soft);
     </div>
     <div class="top-actions">
       <a class="btn btn--dark btn--sm" href="index.html" target="_blank" rel="noopener">Відкрити сайт <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow-up-right"/></svg></a>
+      <a id="statsLink" class="btn btn--dark btn--sm" href="https://console.firebase.google.com/project/zviahel-tourist/analytics" target="_blank" rel="noopener noreferrer" hidden title="Відвідування сайту: Google Analytics у Firebase (дані з’являються після того, як відвідувач дозволив статистику)"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-eye"/></svg> <span>Статистика</span></a>
       <button id="sitemapBtn" class="btn btn--dark btn--sm" type="button" hidden title="Створює sitemap.xml для Google з усіма опублікованими матеріалами"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-file"/></svg> <span>Оновити sitemap</span></button>
       <button id="backupBtn" class="btn btn--dark btn--sm" type="button" hidden><svg class="icon" aria-hidden="true"><use href="icons.svg#i-download"/></svg> <span>Резервна копія</span></button>
       <span id="userEmail" class="user" hidden></span>
@@ -863,6 +864,7 @@ function showView(name) {
   $("logoutBtn").hidden = !app;
   $("backupBtn").hidden = !app;
   $("sitemapBtn").hidden = !app;
+  $("statsLink").hidden = !app;
   $("userEmail").hidden = !app;
 }
 
