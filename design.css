@@ -782,37 +782,6 @@ h2 { margin: 0 0 12px; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.16; }
 }
 .back-top.visible { display: grid; }
 
-/* ---------- «Подзвонити» (телефон) ---------- */
-.call-fab {
-  position: fixed;
-  left: 16px;
-  bottom: 16px;
-  z-index: 50;
-  display: none;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 20px 0 15px;
-  border: 2px solid rgba(255,255,255,.2);
-  border-radius: 999px;
-  background: var(--navy);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1;
-  text-decoration: none;
-  box-shadow: 0 8px 24px rgba(16,33,59,.38);
-  transition: opacity .2s, transform .2s;
-}
-.call-fab .icon { width: 20px; height: 20px; color: var(--orange); }
-.call-fab:focus-visible { outline: 3px solid var(--orange-light); outline-offset: 3px; }
-.call-fab.is-hidden { opacity: 0; transform: translateY(12px); pointer-events: none; }
-body.menu-open .call-fab { display: none !important; }
-@media (max-width: 990px), (pointer: coarse) {
-  .call-fab { display: inline-flex; }
-  .footer { padding-bottom: 88px; }
-}
-
 /* ---------- «Зараз відчинено» ---------- */
 .status-pill {
   display: flex;
@@ -863,9 +832,6 @@ a.status-pill:focus-visible { outline: 3px solid var(--orange-light); outline-of
 }
 .consent-settings:hover { color: #fff; }
 .consent-settings:focus-visible { outline: 3px solid var(--orange-light); outline-offset: 3px; }
-@media (max-width: 990px), (pointer: coarse) {
-  .consent { bottom: 80px; }       /* над кнопкою «Подзвонити» */
-}
 
 .noscript-note { margin: 0; padding: 14px 20px; background: var(--orange-soft); color: #7a3f0e; text-align: center; }
 
