@@ -1032,25 +1032,6 @@ function setMeta({ title, description, path }) {
   }
 }
 
-/* ---------- Кнопка «Подзвонити» (на телефоні) ---------- */
-
-function initCallButton() {
-  if (document.querySelector(".call-fab")) return;
-  const link = el("a", "call-fab js-phone");
-  link.href = "tel:" + state.phone;
-  link.setAttribute("aria-label", "Подзвонити до туристичного центру");
-  link.append(icon("phone"), el("span", "", "Подзвонити"));
-  document.body.appendChild(link);
-
-  // біля блоку контактів кнопка зайва — ховаємо
-  const contacts = $("contacts");
-  if (contacts && "IntersectionObserver" in window) {
-    new IntersectionObserver(entries => {
-      link.classList.toggle("is-hidden", entries.some(entry => entry.isIntersecting));
-    }).observe(contacts);
-  }
-}
-
 /* ---------- Статистика відвідувань (Google Analytics через Consent Mode) ----------
    Дані дивимось у Firebase Console → Analytics або на analytics.google.com.
    Поки відвідувач не дозволив — cookie для статистики вимкнені (режим «denied»). */
@@ -1149,7 +1130,6 @@ function init() {
   updateOpenStatus();
   setInterval(updateOpenStatus, 60000);
 
-  initCallButton();
   initAnalytics();
 
   const backTop = $("backTop");
