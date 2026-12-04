@@ -222,6 +222,13 @@ dialog h3 { margin-bottom: 8px; font-size: 20px; }
 dialog p { color: var(--muted); }
 dialog .row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
+#qrDialog { width: min(420px, calc(100vw - 32px)); }
+#qrDialog canvas { display: block; width: min(300px, 100%); height: auto; margin: 14px auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+#qrDialog .qr-url { display: flex; gap: 8px; margin: 0 0 4px; }
+#qrDialog .qr-url input { flex: 1 1 auto; min-width: 0; font-size: 13px; }
+#qrDialog .qr-tip { margin: 10px 0 0; font-size: 13px; line-height: 1.5; }
+#qrDialog .row { justify-content: space-between; }
+
 noscript p { padding: 16px; border-radius: 12px; background: var(--orange-soft); color: #6b3608; }
 
 @media (max-width: 880px) {
@@ -256,6 +263,7 @@ noscript p { padding: 16px; border-radius: 12px; background: var(--orange-soft);
     </div>
     <div class="top-actions">
       <a class="btn btn--dark btn--sm" href="index.html" target="_blank" rel="noopener">Відкрити сайт <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow-up-right"/></svg></a>
+      <button id="sitemapBtn" class="btn btn--dark btn--sm" type="button" hidden title="Створює sitemap.xml для Google з усіма опублікованими матеріалами"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-file"/></svg> <span>Оновити sitemap</span></button>
       <button id="backupBtn" class="btn btn--dark btn--sm" type="button" hidden><svg class="icon" aria-hidden="true"><use href="icons.svg#i-download"/></svg> <span>Резервна копія</span></button>
       <span id="userEmail" class="user" hidden></span>
       <button id="logoutBtn" class="btn btn--dark btn--sm" type="button" hidden><svg class="icon" aria-hidden="true"><use href="icons.svg#i-logout"/></svg> Вийти</button>
@@ -346,6 +354,24 @@ noscript p { padding: 16px; border-radius: 12px; background: var(--orange-soft);
   </form>
 </dialog>
 
+<dialog id="qrDialog" aria-labelledby="qrTitle">
+  <h3 id="qrTitle">QR-код</h3>
+  <p id="qrName"></p>
+  <canvas id="qrCanvas" width="300" height="300" role="img" aria-label="QR-код"></canvas>
+  <div class="qr-url">
+    <input id="qrUrl" type="text" readonly aria-label="Адреса, яку відкриває QR-код">
+    <button id="qrCopy" class="btn btn--ghost btn--sm" type="button">Копіювати</button>
+  </div>
+  <p class="qr-tip">Для друку: розмір не менше 2 × 2 см, навколо коду лишайте світле поле. Перед друком перевірте код телефоном.</p>
+  <div class="row">
+    <button id="qrClose" class="btn btn--ghost" type="button">Закрити</button>
+    <span style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="qrSvg" class="btn btn--outline" type="button">SVG</button>
+      <button id="qrPng" class="btn" type="button">Завантажити PNG</button>
+    </span>
+  </div>
+</dialog>
+
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -374,8 +400,9 @@ const ADMIN_UIDS = [
 ];
 
 // Ці ліміти дзеркально повторюють firestore.rules
+const SITE_URL = "https://geografffff.github.io/zviahel_tourist/";
 const MAX = { title: 200, short: 300, long: 20000, url: 2000, photos: 30, videos: 10, route: 40, routeLine: 1000 };
-const BACKUP_COLLECTIONS = ["places", "tours", "news", "projects", "food", "stay", "events", "siteContent"];
+const BACKUP_COLLECTIONS = ["places", "tours", "news", "projects", "food", "stay", "events", "reviews", "siteContent"];
 
 /* ================= Опис розділів і полів ================= */
 
@@ -409,7 +436,9 @@ const SECTIONS = {
       F("places_title", "Заголовок «Цікавинки»"), F("places_intro", "Вступ до «Цікавинок»", "textarea", { rows: 3 }),
       F("tours_title", "Заголовок «Екскурсії»"), F("tours_intro", "Вступ до «Екскурсій»", "textarea", { rows: 3 }),
       F("news_title", "Заголовок «Новини»"), F("news_intro", "Вступ до «Новин»", "textarea", { rows: 3 }),
-      F("projects_title", "Заголовок «Наші проєкти»"), F("projects_intro", "Вступ до «Наших проєктів»", "textarea", { rows: 3 })
+      F("projects_title", "Заголовок «Наші проєкти»"), F("projects_intro", "Вступ до «Наших проєктів»", "textarea", { rows: 3 }),
+      F("events_title", "Заголовок «Афіша»"), F("events_intro", "Вступ до «Афіші»", "textarea", { rows: 3 }),
+      F("reviews_title", "Заголовок «Відгуки»"), F("reviews_intro", "Вступ до «Відгуків»", "textarea", { rows: 3 })
     ]
   },
   about: {
@@ -437,6 +466,7 @@ const SECTIONS = {
       F("hours", "Графік роботи", "text", { full: true }),
       F("facebook", "Посилання Facebook", "url", { full: true }),
       F("instagram", "Посилання Instagram", "url", { full: true }),
+      F("reviewLink", "Посилання «Залишити відгук»", "url", { full: true, help: "Наприклад, сторінка закладу в Google Maps із відгуками. Порожньо — кнопка не показується." }),
       F("extra", "Додаткова інформація", "textarea", { rows: 3 })
     ]
   },
@@ -503,6 +533,40 @@ const SECTIONS = {
       VIDEOS,
       F("link", "Посилання на зовнішній матеріал", "url", { full: true }),
       PUBLISHED
+    ]
+  },
+  events: {
+    group: "items", icon: "calendar", title: "Афіша подій", mode: "collection", collection: "events", detail: "events", sort: "date",
+    desc: "Фестивалі, заходи та події міста.",
+    note: "На головній показуються лише майбутні події (від найближчої). Після дати подія переходить у «минулі» й лишається в каталозі.",
+    fields: [
+      TITLE("Назва події"),
+      F("date", "Дата початку", "datetext", { required: true, help: "Формат 31.10.2026.", warn: "Дату не розпізнано: подія не потрапить в афішу. Напишіть, наприклад, 31.10.2026." }),
+      F("endDate", "Дата завершення", "datetext", { help: "Лише для кількаденних подій. Порожньо — подія одноденна.", warn: "Дату не розпізнано. Напишіть, наприклад, 02.11.2026." }),
+      F("time", "Час початку", "text", { help: "Наприклад: 18:00. Порожньо — подія на весь день." }),
+      F("address", "Місце проведення", "text", { full: true }),
+      F("price", "Вартість", "text", { help: "Число (на сайті додасться «грн») або текст, наприклад «Вхід вільний»." }),
+      ...PHOTOS,
+      F("description", "Короткий опис", "textarea", { required: true, rows: 4 }),
+      F("body", "Повний опис", "textarea", { rows: 10, help: "Абзаци розділяйте порожнім рядком." }),
+      VIDEOS,
+      F("link", "Посилання (реєстрація, подія у Facebook)", "url", { full: true }),
+      F("mapLink", "Посилання на Google Maps", "url", { full: true }),
+      PUBLISHED
+    ]
+  },
+  reviews: {
+    group: "items", icon: "quote", title: "Відгуки", mode: "collection", collection: "reviews", noPhotos: true,
+    desc: "Відгуки гостей, що показуються на головній сторінці.",
+    note: "Додавайте лише справжні відгуки й вказуйте, звідки вони (Google Maps, Facebook, книга відгуків). Чужі відгуки краще публікувати за згодою автора.",
+    fields: [
+      TITLE("Ім’я автора"),
+      F("rating", "Оцінка", "number", { min: 1, max: 5, help: "Ціле число від 1 до 5. Порожньо — без зірок." }),
+      F("description", "Текст відгуку", "textarea", { required: true, rows: 6, max: 700, help: "До 700 символів." }),
+      F("source", "Звідки відгук", "text", { max: 60, help: "Наприклад: Google Maps, Facebook, книга відгуків." }),
+      F("date", "Дата", "datetext", { help: "Формат 31.10.2026." }),
+      F("link", "Посилання на оригінал", "url", { full: true }),
+      ORDER, PUBLISHED
     ]
   },
   projects: {
@@ -798,6 +862,7 @@ function showView(name) {
   const app = name === "app";
   $("logoutBtn").hidden = !app;
   $("backupBtn").hidden = !app;
+  $("sitemapBtn").hidden = !app;
   $("userEmail").hidden = !app;
 }
 
@@ -1017,8 +1082,11 @@ function buildItem(cfg, record) {
   const meta = [];
   if (record.date) meta.push("Дата: " + record.date);
   if (record.category) meta.push("Категорія: " + record.category);
+  if (record.time) meta.push("Час: " + record.time);
+  if (Number(record.rating) >= 1) meta.push("Оцінка: " + "★".repeat(Math.min(5, Math.round(Number(record.rating)))));
+  if (record.source) meta.push(record.source);
   const photos = photoCount(record);
-  meta.push(photos ? "Фото: " + photos : "Без фото");
+  if (!cfg.noPhotos) meta.push(photos ? "Фото: " + photos : "Без фото");
   const clips = Array.isArray(record.videos) ? record.videos.length : 0;
   if (clips) meta.push("Відео: " + clips);
   if (parseFacebook(record.facebook)) meta.push("Репост Facebook");
@@ -1045,6 +1113,14 @@ function buildItem(cfg, record) {
     view.setAttribute("aria-label", "Відкрити на сайті (нова вкладка): " + (record.title || record.id));
     view.appendChild(icon("arrow-up-right"));
     actions.appendChild(view);
+  }
+
+  if (published && cfg.detail) {
+    const qr = button("btn btn--ghost btn--sm", "QR", "download");
+    qr.title = "QR-код для друку (стенди, буклети)";
+    qr.setAttribute("aria-label", "QR-код: " + (record.title || record.id));
+    qr.addEventListener("click", () => openQr(cfg, record));
+    actions.appendChild(qr);
   }
 
   const copy = button("btn btn--ghost btn--sm btn--icon", "", "copy", { aria: "Створити копію" });
@@ -1258,7 +1334,7 @@ function refreshControl(control, { initial = false } = {}) {
   if (def.type === "datetext") {
     const value = text(input.value);
     control.warnNode.hidden = !value || !!parseDate(value);
-    control.warnNode.textContent = "Дату не розпізнано: новина потрапить унизу списку. Напишіть, наприклад, 31.10.2026.";
+    control.warnNode.textContent = def.warn || "Дату не розпізнано: новина потрапить унизу списку. Напишіть, наприклад, 31.10.2026.";
   }
 
   if (def.type === "facebook") {
@@ -1389,6 +1465,7 @@ function readForm(controls, { isNew }) {
       if (!value) { data[name] = isNew ? undefined : firebase.firestore.FieldValue.delete(); return; }
       const number = Number(value.replace(",", "."));
       if (!Number.isFinite(number) || !Number.isInteger(number) || Math.abs(number) > 100000) fail(control, "Введіть ціле число, наприклад 1, 2, 10.");
+      else if (def.min !== undefined && (number < def.min || number > def.max)) fail(control, "Введіть число від " + def.min + " до " + def.max + ".");
       else data[name] = number;
       return;
     }
@@ -1652,6 +1729,322 @@ $("backupBtn").addEventListener("click", async () => {
   } finally {
     trigger.disabled = false;
     label.textContent = "Резервна копія";
+  }
+});
+
+/* ---------- QR-код (власний мінімальний кодувальник) ----------
+   Байтовий режим, рівень виправлення помилок M, версії 1–10 (до 213 байтів — достатньо для адрес сторінок сайту).
+   Повертає двовимірний масив true/false (true — темний модуль) або кидає помилку, якщо текст задовгий. */
+const QR_M = [   // [байтів корекції на блок, блоків у групі 1, даних у блоці групи 1, блоків у групі 2, даних у блоці групи 2]
+  null,
+  [10, 1, 16, 0, 0], [16, 1, 28, 0, 0], [26, 1, 44, 0, 0], [18, 2, 32, 0, 0], [24, 2, 43, 0, 0],
+  [16, 4, 27, 0, 0], [18, 4, 31, 0, 0], [22, 2, 38, 2, 39], [22, 3, 36, 2, 37], [26, 4, 43, 1, 44]
+];
+const QR_ALIGN = [null, [], [6, 18], [6, 22], [6, 26], [6, 30], [6, 34], [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50]];
+
+const QR_EXP = new Array(512), QR_LOG = new Array(256);
+(() => {
+  let x = 1;
+  for (let i = 0; i < 255; i++) { QR_EXP[i] = x; QR_LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
+  for (let i = 255; i < 512; i++) QR_EXP[i] = QR_EXP[i - 255];
+})();
+const gfMul = (a, b) => (a && b ? QR_EXP[QR_LOG[a] + QR_LOG[b]] : 0);
+
+function rsRemainder(data, ecLen) {
+  let gen = [1];
+  for (let i = 0; i < ecLen; i++) {                       // (x - α^i) перемножуємо послідовно
+    const next = new Array(gen.length + 1).fill(0);
+    gen.forEach((coef, j) => { next[j] ^= coef; next[j + 1] ^= gfMul(coef, QR_EXP[i]); });
+    gen = next;
+  }
+  const rest = new Array(ecLen).fill(0);
+  for (const byte of data) {
+    const factor = byte ^ rest.shift();
+    rest.push(0);
+    if (factor) gen.slice(1).forEach((coef, i) => { rest[i] ^= gfMul(coef, factor); });
+  }
+  return rest;
+}
+
+function bchFormat(bits) {                                // 5 біт даних → 15 біт із маскою 0x5412
+  let value = bits << 10;
+  for (let i = 14; i >= 10; i--) if ((value >> i) & 1) value ^= 0x537 << (i - 10);
+  return ((bits << 10) | value) ^ 0x5412;
+}
+function bchVersion(version) {                            // 6 біт версії → 18 біт
+  let value = version << 12;
+  for (let i = 17; i >= 12; i--) if ((value >> i) & 1) value ^= 0x1f25 << (i - 12);
+  return (version << 12) | value;
+}
+
+function qrMatrix(input) {
+  const bytes = Array.from(new TextEncoder().encode(String(input)));
+  let version = 0;
+  for (let v = 1; v <= 10; v++) {
+    const [ec, g1, d1, g2, d2] = QR_M[v];
+    const capacity = g1 * d1 + g2 * d2;
+    if (4 + (v < 10 ? 8 : 16) + bytes.length * 8 <= capacity * 8) { version = v; break; }
+  }
+  if (!version) throw new Error("Посилання задовге для QR-коду");
+
+  const [ecLen, g1, d1, g2, d2] = QR_M[version];
+  const dataTotal = g1 * d1 + g2 * d2;
+
+  /* 1. біти: режим 0100, довжина, дані, термінатор, вирівнювання, байти-заповнювачі */
+  const bits = [];
+  const put = (value, length) => { for (let i = length - 1; i >= 0; i--) bits.push((value >> i) & 1); };
+  put(0b0100, 4);
+  put(bytes.length, version < 10 ? 8 : 16);
+  bytes.forEach(byte => put(byte, 8));
+  put(0, Math.min(4, dataTotal * 8 - bits.length));
+  while (bits.length % 8) bits.push(0);
+  const data = [];
+  for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(""), 2));
+  for (let pad = 0; data.length < dataTotal; pad++) data.push(pad % 2 ? 0x11 : 0xec);
+
+  /* 2. блоки, корекція помилок, чергування */
+  const blocks = [];
+  let offset = 0;
+  [[g1, d1], [g2, d2]].forEach(([count, size]) => {
+    for (let i = 0; i < count; i++) {
+      const chunk = data.slice(offset, offset + size);
+      offset += size;
+      blocks.push({ data: chunk, ec: rsRemainder(chunk, ecLen) });
+    }
+  });
+  const stream = [];
+  const longest = Math.max(d1, d2);
+  for (let i = 0; i < longest; i++) blocks.forEach(block => { if (i < block.data.length) stream.push(block.data[i]); });
+  for (let i = 0; i < ecLen; i++) blocks.forEach(block => stream.push(block.ec[i]));
+  const payload = [];
+  stream.forEach(byte => { for (let i = 7; i >= 0; i--) payload.push((byte >> i) & 1); });
+
+  /* 3. службові елементи */
+  const size = version * 4 + 17;
+  const grid = Array.from({ length: size }, () => new Array(size).fill(false));
+  const reserved = Array.from({ length: size }, () => new Array(size).fill(false));
+  const set = (r, c, dark, fixed = true) => { if (r < 0 || c < 0 || r >= size || c >= size) return; grid[r][c] = dark; if (fixed) reserved[r][c] = true; };
+
+  const finder = (r0, c0) => {
+    for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+      const inside = r >= 0 && r <= 6 && c >= 0 && c <= 6;
+      const dark = inside && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+      set(r0 + r, c0 + c, dark);
+    }
+  };
+  finder(0, 0); finder(0, size - 7); finder(size - 7, 0);
+
+  for (let i = 8; i < size - 8; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }   // лінії синхронізації
+
+  const centers = QR_ALIGN[version];
+  centers.forEach(r => centers.forEach(c => {
+    if ((r < 9 && c < 9) || (r < 9 && c > size - 10) || (r > size - 10 && c < 9)) return;  // кути з «пошуковими» візерунками
+    for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) set(r + dr, c + dc, Math.max(Math.abs(dr), Math.abs(dc)) !== 1);
+  }));
+
+  set(size - 8, 8, true);                                                                 // «завжди темний» модуль
+  for (let i = 0; i < 9; i++) { reserved[8][i] = true; reserved[i][8] = true; }           // місце для інформації про формат
+  for (let i = 0; i < 8; i++) { reserved[8][size - 1 - i] = true; reserved[size - 1 - i][8] = true; }
+  if (version >= 7) for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { reserved[i][size - 11 + j] = true; reserved[size - 11 + j][i] = true; }
+
+  /* 4. дані зигзагом знизу вгору парами колонок */
+  const dataCells = [];
+  let up = true;
+  for (let col = size - 1; col > 0; col -= 2) {
+    if (col === 6) col--;
+    for (let step = 0; step < size; step++) {
+      const r = up ? size - 1 - step : step;
+      for (const c of [col, col - 1]) if (!reserved[r][c]) dataCells.push([r, c]);
+    }
+    up = !up;
+  }
+
+  const masks = [
+    (r, c) => (r + c) % 2 === 0, (r) => r % 2 === 0, (r, c) => c % 3 === 0, (r, c) => (r + c) % 3 === 0,
+    (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0, (r, c) => ((r * c) % 2) + ((r * c) % 3) === 0,
+    (r, c) => (((r * c) % 2) + ((r * c) % 3)) % 2 === 0, (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0
+  ];
+
+  const build = mask => {
+    const out = grid.map(row => row.slice());
+    dataCells.forEach(([r, c], i) => { out[r][c] = (payload[i] === 1) !== masks[mask](r, c); });   // біти за межами payload — нулі
+
+    const format = bchFormat((0b00 << 3) | mask);                                         // рівень M = 00
+    const bit = i => ((format >> i) & 1) === 1;
+    for (let i = 0; i <= 5; i++) out[i][8] = bit(i);
+    out[7][8] = bit(6);
+    out[8][8] = bit(7);
+    out[8][7] = bit(8);
+    for (let i = 9; i < 15; i++) out[8][14 - i] = bit(i);
+    for (let i = 0; i < 8; i++) out[8][size - 1 - i] = bit(i);
+    for (let i = 8; i < 15; i++) out[size - 15 + i][8] = bit(i);
+    out[size - 8][8] = true;
+
+    if (version >= 7) {
+      const info = bchVersion(version);
+      for (let i = 0; i < 18; i++) {
+        const dark = ((info >> i) & 1) === 1;
+        const a = Math.floor(i / 3), b = (i % 3) + size - 11;
+        out[a][b] = dark; out[b][a] = dark;
+      }
+    }
+    return out;
+  };
+
+  const penalty = m => {
+    let score = 0;
+    for (let pass = 0; pass < 2; pass++) {                                                // рядки, потім колонки
+      for (let a = 0; a < size; a++) {
+        let run = 1;
+        for (let b = 1; b < size; b++) {
+          const cur = pass ? m[b][a] : m[a][b], prev = pass ? m[b - 1][a] : m[a][b - 1];
+          if (cur === prev) { run++; if (b === size - 1 && run >= 5) score += run - 2; }
+          else { if (run >= 5) score += run - 2; run = 1; }
+        }
+        const line = Array.from({ length: size }, (_, b) => (pass ? m[b][a] : m[a][b]) ? 1 : 0).join("");
+        for (const pattern of ["10111010000", "00001011101"]) {
+          let at = line.indexOf(pattern);
+          while (at !== -1) { score += 40; at = line.indexOf(pattern, at + 1); }
+        }
+      }
+    }
+    for (let r = 0; r < size - 1; r++) for (let c = 0; c < size - 1; c++) {
+      const v = m[r][c];
+      if (v === m[r][c + 1] && v === m[r + 1][c] && v === m[r + 1][c + 1]) score += 3;
+    }
+    const dark = m.reduce((sum, row) => sum + row.filter(Boolean).length, 0);
+    score += Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10;
+    return score;
+  };
+
+  let best = null, bestScore = Infinity;
+  for (let mask = 0; mask < 8; mask++) {
+    const candidate = build(mask), score = penalty(candidate);
+    if (score < bestScore) { best = candidate; bestScore = score; }
+  }
+  return best;
+}
+
+
+
+/* ================= QR-коди ================= */
+
+function qrCanvas(canvas, matrix) {
+  const quiet = 4;                                         // світле поле навколо коду — 4 модулі (вимога стандарту)
+  const total = matrix.length + quiet * 2;
+  const scale = Math.max(6, Math.floor(1000 / total));
+  canvas.width = canvas.height = total * scale;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#000";
+  matrix.forEach((row, r) => row.forEach((dark, c) => { if (dark) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale); }));
+}
+
+function qrSvg(matrix) {
+  const quiet = 4, total = matrix.length + quiet * 2;
+  let path = "";
+  matrix.forEach((row, r) => {
+    for (let c = 0; c < row.length;) {
+      if (!row[c]) { c++; continue; }
+      let end = c;
+      while (end < row.length && row[end]) end++;
+      path += "M" + (c + quiet) + " " + (r + quiet) + "h" + (end - c) + "v1h-" + (end - c) + "z";
+      c = end;
+    }
+  });
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + total + " " + total +
+    '" shape-rendering="crispEdges"><rect width="' + total + '" height="' + total + '" fill="#fff"/><path d="' + path + '" fill="#000"/></svg>\n';
+}
+
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+let qrCurrent = null;
+
+function openQr(cfg, record) {
+  const url = SITE_URL + "article.html?type=" + encodeURIComponent(cfg.detail) + "&id=" + encodeURIComponent(record.id);
+  let matrix;
+  try {
+    matrix = qrMatrix(url);
+  } catch (error) {
+    toast("Не вдалося створити QR-код: " + error.message, { error: true });
+    return;
+  }
+  qrCurrent = { matrix, url, name: "qr-" + cfg.detail + "-" + String(record.id).replace(/[^\w-]+/g, "") };
+  $("qrName").textContent = record.title || "(без назви)";
+  $("qrUrl").value = url;
+  qrCanvas($("qrCanvas"), matrix);
+  $("qrCanvas").setAttribute("aria-label", "QR-код для сторінки «" + (record.title || "без назви") + "»");
+  $("qrDialog").showModal();
+}
+
+$("qrClose").addEventListener("click", () => $("qrDialog").close());
+$("qrPng").addEventListener("click", () => {
+  if (qrCurrent) $("qrCanvas").toBlob(blob => blob && saveBlob(blob, qrCurrent.name + ".png"), "image/png");
+});
+$("qrSvg").addEventListener("click", () => {
+  if (qrCurrent) saveBlob(new Blob([qrSvg(qrCurrent.matrix)], { type: "image/svg+xml" }), qrCurrent.name + ".svg");
+});
+$("qrCopy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("qrUrl").value);
+    toast("Адресу скопійовано.");
+  } catch {
+    $("qrUrl").select();
+    toast("Виділено адресу — натисніть Ctrl+C.");
+  }
+});
+
+/* ================= sitemap.xml ================= */
+
+const xmlEscape = value => String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+$("sitemapBtn").addEventListener("click", async () => {
+  const trigger = $("sitemapBtn");
+  const label = trigger.querySelector("span");
+  trigger.disabled = true;
+  label.textContent = "Готуємо…";
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const entries = [{ loc: SITE_URL, lastmod: today, priority: "1.0" }];
+    [["tours", "0.8"], ["places", "0.8"], ["events", "0.7"], ["news", "0.7"], ["projects", "0.7"], ["food", "0.6"], ["stay", "0.6"], ["gettingHere", "0.6"]]
+      .forEach(([key, priority]) => entries.push({ loc: SITE_URL + "catalog.html?section=" + key, lastmod: today, priority }));
+
+    let count = 0;
+    for (const cfg of Object.values(SECTIONS).filter(item => item.mode === "collection" && item.detail)) {
+      const snapshot = await db.collection(cfg.collection).where("published", "==", true).get();
+      snapshot.docs.forEach(doc => {
+        const data = plain(doc.data());
+        const stamp = parseDate(data.updatedAt) || parseDate(data.createdAt);
+        entries.push({
+          loc: SITE_URL + "article.html?type=" + encodeURIComponent(cfg.detail) + "&id=" + encodeURIComponent(doc.id),
+          lastmod: stamp ? new Date(stamp).toISOString().slice(0, 10) : today,
+          priority: "0.6"
+        });
+        count++;
+      });
+    }
+
+    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+      entries.map(item => "  <url>\n    <loc>" + xmlEscape(item.loc) + "</loc>\n    <lastmod>" + item.lastmod + "</lastmod>\n    <priority>" + item.priority + "</priority>\n  </url>\n").join("") +
+      "</urlset>\n";
+    saveBlob(new Blob([xml], { type: "application/xml" }), "sitemap.xml");
+    toast("sitemap.xml збережено: " + entries.length + " адрес (матеріалів: " + count + "). Завантажте файл у репозиторій замість старого.");
+  } catch (error) {
+    console.error(error);
+    toast("Не вдалося створити sitemap: " + explainError(error), { error: true });
+  } finally {
+    trigger.disabled = false;
+    label.textContent = "Оновити sitemap";
   }
 });
 
