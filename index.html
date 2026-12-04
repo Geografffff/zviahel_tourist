@@ -26,11 +26,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Onest:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="design.css?v=5">
+<link rel="stylesheet" href="design.css?v=6">
 
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script defer src="site.js?v=5"></script>
+<script defer src="site.js?v=6"></script>
 
 <script type="application/ld+json">
 {
@@ -236,6 +236,7 @@
     <div class="header-right" id="headerRight">
       <nav class="main-nav" aria-label="Головна навігація">
         <a class="nav-link" href="#news">Новини</a>
+        <a class="nav-link" href="#events" id="nav-events" hidden>Афіша</a>
         <a class="nav-link" href="#about">Про місто</a>
         <a class="nav-link" href="#tours">Екскурсії</a>
         <a class="nav-link" href="#places">Цікавинки</a>
@@ -321,6 +322,30 @@
       <div class="slider">
         <div id="news-list" class="slider-track" role="region" aria-roledescription="карусель" aria-label="Останні новини" tabindex="0"></div>
         <div class="slider-progress" id="news-progress" aria-hidden="true" hidden><span></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Афіша: показується, лише коли є майбутні події. Тексти (#events-title, #events-intro) — в адмінці, розділ «Головна» -->
+  <section class="page-section alt" id="events" aria-labelledby="events-title" hidden>
+    <div class="container">
+      <div class="section-heading">
+        <div class="heading-copy">
+          <p class="eyebrow">Що відбувається</p>
+          <h2 id="events-title">Найближчі події</h2>
+          <p class="intro" id="events-intro">Фестивалі, екскурсійні дні та заходи Звягеля.</p>
+        </div>
+        <div class="slider-tools">
+          <div class="slider-nav" id="events-nav" hidden>
+            <button type="button" class="slider-btn" id="events-prev" aria-label="Попередні події" aria-controls="events-list" aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg></button>
+            <button type="button" class="slider-btn" id="events-next" aria-label="Наступні події" aria-controls="events-list"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
+          </div>
+          <a class="btn btn--outline" href="catalog.html?section=events">Уся афіша <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow"/></svg></a>
+        </div>
+      </div>
+      <div class="slider">
+        <div id="events-list" class="slider-track" role="region" aria-roledescription="карусель" aria-label="Афіша подій" tabindex="0"></div>
+        <div class="slider-progress" id="events-progress" aria-hidden="true" hidden><span></span></div>
       </div>
     </div>
   </section>
@@ -494,6 +519,30 @@
                target="_blank" rel="noopener noreferrer">Відкрити карту на весь екран <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow-up-right"/></svg></a>
           </p>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Відгуки гостей: додаються в адмінці; блок з’являється, коли є хоча б один опублікований відгук -->
+  <section class="page-section" id="reviews" aria-labelledby="reviews-title" hidden>
+    <div class="container">
+      <div class="section-heading">
+        <div class="heading-copy">
+          <p class="eyebrow">Враження мандрівників</p>
+          <h2 id="reviews-title">Відгуки гостей</h2>
+          <p class="intro" id="reviews-intro">Що кажуть ті, хто вже відкрив Звягель разом із нами.</p>
+        </div>
+        <div class="slider-tools">
+          <div class="slider-nav" id="reviews-nav" hidden>
+            <button type="button" class="slider-btn" id="reviews-prev" aria-label="Попередні відгуки" aria-controls="reviews-list" aria-disabled="true"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg></button>
+            <button type="button" class="slider-btn" id="reviews-next" aria-label="Наступні відгуки" aria-controls="reviews-list"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
+          </div>
+          <a class="btn btn--outline" id="reviews-leave" href="#contacts" target="_blank" rel="noopener noreferrer" hidden>Залишити відгук <svg class="icon" aria-hidden="true"><use href="icons.svg#i-arrow-up-right"/></svg></a>
+        </div>
+      </div>
+      <div class="slider">
+        <div id="reviews-list" class="slider-track" role="region" aria-roledescription="карусель" aria-label="Відгуки гостей" tabindex="0"></div>
+        <div class="slider-progress" id="reviews-progress" aria-hidden="true" hidden><span></span></div>
       </div>
     </div>
   </section>
@@ -736,6 +785,10 @@ document.addEventListener("DOMContentLoaded", () => {
     setText("tours-intro", pick(content, "tours_intro", "toursIntro"));
     setText("news-title", pick(content, "news_title", "newsTitle"));
     setText("news-intro", pick(content, "news_intro", "newsIntro"));
+    setText("events-title", pick(content, "events_title", "eventsTitle"));
+    setText("events-intro", pick(content, "events_intro", "eventsIntro"));
+    setText("reviews-title", pick(content, "reviews_title", "reviewsTitle"));
+    setText("reviews-intro", pick(content, "reviews_intro", "reviewsIntro"));
     setText("projects-title", pick(content, "projects_title", "projectsTitle"));
     setText("projects-intro", pick(content, "projects_intro", "projectsIntro"));
 
@@ -766,8 +819,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const SLIDER_LIMIT = 8;
 
   /* Розмітка кожного слайдера має ідентифікатори <розділ>-list / -nav / -prev / -next / -progress */
-  function initSlider(type) {
+  /* opts.section — блок, який показується лише коли є дані (афіша, відгуки); opts.filter — відбір елементів;
+     opts.navLink — пункт меню, що з’являється разом із блоком */
+  function initSlider(type, opts = {}) {
     const cfg = ZV.SECTIONS[type];
+    const wrapper = opts.section ? $(opts.section) : null;
+    const navLink = opts.navLink ? $(opts.navLink) : null;
+    const setVisible = visible => { if (wrapper) wrapper.hidden = !visible; if (navLink) navLink.hidden = !visible; };
     const prefix = cfg.key;
     const track = $(prefix + "-list");
     const nav = $(prefix + "-nav");
@@ -826,10 +884,12 @@ document.addEventListener("DOMContentLoaded", () => {
     function render(items) {
       track.removeAttribute("aria-busy");
       if (!items.length) {
+        if (wrapper) { setVisible(false); showTools(false); return; }
         ZV.renderMessage(track, cfg.empty);
         showTools(false);
         return;
       }
+      setVisible(true);
       const keep = track.scrollLeft;                      // оновлення даних не повинно збивати прокрутку
       track.replaceChildren(...items.map((item, index) => {
         const slide = ZV.el("div", "slide");
@@ -846,11 +906,13 @@ document.addEventListener("DOMContentLoaded", () => {
     function load() {
       ZV.loadCollection(type, {
         limit: SLIDER_LIMIT,
+        filter: opts.filter,
         onLoading: () => { ZV.renderSkeleton(track); showTools(false); },
         onData: render,
         onError: (error, hadCache) => {
           if (hadCache) return;
           showTools(false);
+          if (wrapper) return;                              // необов’язкові блоки без помилок на очах
           ZV.renderMessage(track, "Не вдалося завантажити дані. Перевірте з’єднання та спробуйте ще раз.", load);
         }
       });
@@ -869,7 +931,9 @@ document.addEventListener("DOMContentLoaded", () => {
   ZV.loadDoc("contacts", ZV.applyContacts);
   ZV.loadDoc("gettingHere", applyGettingHere);
 
-  ["news", "tour", "place", "project"].forEach(initSlider);
+  ["news", "tour", "place", "project"].forEach(type => initSlider(type));
+  initSlider("event", { section: "events", navLink: "nav-events", filter: item => !ZV.isPastEvent(item) });
+  initSlider("review", { section: "reviews" });
   ["food", "stay"].forEach(type => ZV.mountSection(type, { limit: 3 }));
 });
 </script>
