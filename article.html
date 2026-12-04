@@ -24,11 +24,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Onest:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="design.css?v=5">
+<link rel="stylesheet" href="design.css?v=6">
 
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script defer src="site.js?v=5"></script>
+<script defer src="site.js?v=6"></script>
 
 <script type="application/ld+json" id="ld-json">{}</script>
 
@@ -66,6 +66,9 @@ html.lock { overflow: hidden; }
 .article-hero h1 { margin: 0 0 18px; font-size: clamp(32px, 4.4vw, 52px); line-height: 1.1; }
 .hero-lead { margin: 0; color: #dbe4ef; font-size: 18px; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
+
+.event-ended { display: flex; align-items: center; gap: 10px; margin: 0 0 22px; padding: 12px 16px; border: 1px solid #f3d3b0; border-radius: 12px; background: #fff7ed; color: var(--orange-ink); font-weight: 600; line-height: 1.5; }
+.event-ended .icon { flex: none; }
 
 .hero-photo {
   position: relative;
@@ -494,7 +497,8 @@ document.addEventListener("DOMContentLoaded", () => {
     tour:    { related: "Інші екскурсії", cta: "Записатися на екскурсію", intro: "Хочете відвідати цю екскурсію? Зателефонуйте до Звягельського туристичного центру й уточніть дату, кількість учасників і вартість." },
     place:   { related: "Інші цікавинки", cta: "Зв’язатися з нами" },
     news:    { related: "Читайте також", cta: "Зв’язатися з нами" },
-    project: { related: "Інші проєкти", cta: "Зв’язатися з нами" }
+    project: { related: "Інші проєкти", cta: "Зв’язатися з нами" },
+    event:   { related: "Інші події", cta: "Зв’язатися з нами" }
   };
 
   // номер для запису на екскурсію (див. applyBooking); оголошено тут, бо кеш може викликати applyBooking синхронно
@@ -549,6 +553,21 @@ document.addEventListener("DOMContentLoaded", () => {
       const place = { ...base, "@type": "TouristAttraction" };
       if (ctx.address) place.address = { "@type": "PostalAddress", streetAddress: ctx.address, addressLocality: "Звягель", addressCountry: "UA" };
       return place;
+    }
+    if (type === "event") {
+      const event = {
+        ...base, "@type": "Event",
+        eventStatus: "https://schema.org/EventScheduled",
+        eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode",
+        location: { "@type": "Place", name: ctx.address || "Звягель", address: { "@type": "PostalAddress", streetAddress: ctx.address || "", addressLocality: "Звягель", addressCountry: "UA" } },
+        organizer: { "@type": "Organization", name: "Звягель Туристичний", url: ZV.SITE_URL }
+      };
+      const start = isoDate(data.date);
+      const clock = text(data.time).match(/(\d{1,2})[:.](\d{2})/);
+      if (start) event.startDate = start + (clock ? "T" + String(clock[1]).padStart(2, "0") + ":" + clock[2] : "");
+      const end = isoDate(data.endDate);
+      if (end) event.endDate = end;
+      return event;
     }
     if (type === "news") {
       const article = { ...base, "@type": "NewsArticle", headline: ctx.title, publisher: { "@type": "Organization", name: "Звягель Туристичний", url: ZV.SITE_URL } };
@@ -818,6 +837,64 @@ document.addEventListener("DOMContentLoaded", () => {
     return item;
   }
 
+  /* ---- Подія: діапазон дат і файл календаря (.ics) ---- */
+
+  function eventDates(data) {
+    const start = formatDate(data.date);
+    const end = text(data.endDate) && text(data.endDate) !== text(data.date) ? formatDate(data.endDate) : "";
+    return start && end ? start + " – " + end : start;
+  }
+
+  function icsText(value) {
+    return text(value).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  }
+
+  function calendarButton(data, title, description) {
+    const start = parseDate(data.date);
+    if (!start || ZV.isPastEvent(data)) return null;
+    const pad = number => String(number).padStart(2, "0");
+    const day = time => { const d = new Date(time); return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()); };
+    const clock = text(data.time).match(/(\d{1,2})[:.](\d{2})/);
+    const lastDay = parseDate(data.endDate) || start;
+
+    let begin, finish;
+    if (clock) {                                       // з часом: локальний («плаваючий») час, кінець — +2 год або кінець останнього дня
+      const startAt = new Date(start); startAt.setHours(+clock[1], +clock[2], 0, 0);
+      const endAt = new Date(startAt.getTime() + 2 * 3600 * 1000);
+      const stamp = d => day(d) + "T" + pad(d.getHours()) + pad(d.getMinutes()) + "00";
+      begin = "DTSTART:" + stamp(startAt);
+      finish = "DTEND:" + stamp(endAt);
+    } else {                                           // без часу: подія на весь день (кінець — наступний день, за стандартом)
+      begin = "DTSTART;VALUE=DATE:" + day(start);
+      finish = "DTEND;VALUE=DATE:" + day(lastDay + 24 * 3600 * 1000);
+    }
+    const now = new Date().toISOString().replace(/[-:]|\.\d{3}/g, "");
+    const lines = [
+      "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Zviahel Tourist//UK", "CALSCALE:GREGORIAN",
+      "BEGIN:VEVENT", "UID:" + id + "@zviahel-tourist", "DTSTAMP:" + now, begin, finish,
+      "SUMMARY:" + icsText(title)
+    ];
+    if (text(data.address)) lines.push("LOCATION:" + icsText(text(data.address) + ", Звягель"));
+    if (description) lines.push("DESCRIPTION:" + icsText(description.slice(0, 500)));
+    lines.push("URL:" + ZV.SITE_URL + "article.html?type=events&id=" + enc(id), "END:VEVENT", "END:VCALENDAR");
+
+    const button = el("button", "btn btn--outline", "Додати в календар");
+    button.type = "button";
+    button.prepend(icon("calendar"));
+    button.addEventListener("click", () => {
+      const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = el("a");
+      link.href = url;
+      link.download = "podiya-" + id.replace(/[^\w-]+/g, "") + ".ics";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    });
+    return button;
+  }
+
   function fact(iconName, label, value) {
     const node = el("div", "fact");
     const symbol = el("span", "fact-icon");
@@ -1014,6 +1091,11 @@ document.addEventListener("DOMContentLoaded", () => {
       if (hours) facts.appendChild(fact("clock", "Графік відвідування", hours));
     } else if (type === "news" && text(data.date)) {
       facts.appendChild(fact("calendar", "Дата публікації", formatDate(data.date)));
+    } else if (type === "event") {
+      if (text(data.date)) facts.appendChild(fact("calendar", "Дата", eventDates(data)));
+      if (text(data.time)) facts.appendChild(fact("clock", "Початок", text(data.time)));
+      if (text(data.address)) facts.appendChild(fact("pin", "Місце", text(data.address)));
+      if (text(data.price)) facts.appendChild(fact("ticket", "Вартість", formatPrice(data.price)));
     }
 
     /* --- Опис і бічна картка --- */
@@ -1021,7 +1103,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const grid = el("div", "container content-grid");
     const body = el("article", "description");
     body.append(el("p", "eyebrow", type === "tour" ? "Досвід і враження" : "Дізнайтеся більше"));
-    body.append(el("h2", "", { tour: "Про екскурсію", place: "Про локацію", news: "Деталі новини", project: "Про проєкт" }[type]));
+    body.append(el("h2", "", { tour: "Про екскурсію", place: "Про локацію", news: "Деталі новини", project: "Про проєкт", event: "Про подію" }[type]));
+    if (type === "event" && ZV.isPastEvent(data)) {
+      const ended = el("p", "event-ended");
+      ended.append(icon("clock"), document.createTextNode("Ця подія вже відбулася. Слідкуйте за афішею, щоб не пропустити наступні."));
+      body.appendChild(ended);
+    }
 
     const parts = paragraphs(main);
     if (parts.length) parts.forEach(part => body.appendChild(el("p", "", part)));
@@ -1048,6 +1135,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const sideActions = el("div", "side-actions");
     sideActions.appendChild(linkButton(labels.cta.replace("Записатися на екскурсію", "Записатися"), "#contacts", "btn", "arrow-down"));
+    if (type === "event") { const addToCalendar = calendarButton(data, title, lead || main); if (addToCalendar) sideActions.appendChild(addToCalendar); }
     if (mapLink) sideActions.appendChild(linkButton("Відкрити на карті", mapLink, "btn btn--outline", "arrow-up-right", true));
     sideActions.appendChild(shareButton());
     side.appendChild(sideActions);
@@ -1152,6 +1240,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const section = $("related");
     ZV.loadCollection(type, {
       limit: 4,
+      filter: type === "event" ? item => !ZV.isPastEvent(item) : undefined,
       onData: items => {
         const others = items.filter(item => item.id !== id).slice(0, 3);
         if (!others.length) { section.hidden = true; return; }
