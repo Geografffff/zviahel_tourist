@@ -54,6 +54,17 @@ const SECTIONS = {
     title: "Наші проєкти", intro: "Ініціативи, туристичні продукти та проєкти розвитку Звягеля.",
     empty: "Інформація про туристичні проєкти незабаром з’явиться."
   },
+  event: {
+    key: "events", collection: "events", root: "events-list",
+    label: "Подія", plural: "Афіша подій", icon: "calendar", detail: true, cta: "Детальніше",
+    title: "Афіша подій", intro: "Найближчі події, фестивалі та заходи Звягеля.",
+    empty: "Найближчих подій поки немає. Слідкуйте за оновленнями."
+  },
+  review: {
+    key: "reviews", collection: "reviews", root: "reviews-list",
+    label: "Відгук", plural: "Відгуки", icon: "quote", detail: false, cta: "",
+    title: "Відгуки гостей", intro: "", empty: ""
+  },
   food: {
     key: "food", collection: "food", root: "food-list",
     label: "Де поїсти", plural: "Де поїсти", icon: "utensils", detail: false, cta: "Детальніше",
@@ -173,6 +184,28 @@ function formatPrice(value) {
   if (!text) return "";
   const hasCurrency = /₴|грн|uah|[$€£]|usd|eur/i.test(text);
   return /\d/.test(text) && !hasCurrency ? text + " грн" : text;
+}
+
+/* ---------- Події: час початку, «минула» ---------- */
+
+function eventMinutes(value) {
+  const match = String(value || "").match(/(\d{1,2})[:.](\d{2})/);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : -1;
+}
+
+/* Початок події в мілісекундах (0 — дату не вказано) */
+function eventStart(data) {
+  const day = parseDate(data.date);
+  if (!day) return 0;
+  const minutes = eventMinutes(data.time);
+  return day + (minutes >= 0 && !/\d{1,2}:\d{2}/.test(String(data.date)) ? minutes * 60000 : 0);
+}
+
+/* Подія минула, коли вже настав наступний день після її (останньої) дати */
+function isPastEvent(data, now = new Date()) {
+  const end = parseDate(data.endDate) || parseDate(data.date);
+  if (!end) return false;
+  return end < new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 }
 
 function makePhone(value) {
@@ -339,6 +372,23 @@ function getDb() {
 
 /* Лише потрібні для картки поля: менший кеш і менше «сміття» в DOM */
 function toCardData(type, raw, options = {}) {
+  if (type === "review") {
+    const rating = Math.round(Number(raw.rating));
+    const order = raw.order === "" || raw.order === null || raw.order === undefined ? NaN : Number(raw.order);
+    return {
+      id: raw.id,
+      title: clip(raw.title, 80),
+      description: clip(pick(raw, "description", "summary", "body"), 700),
+      rating: rating >= 1 && rating <= 5 ? rating : 0,
+      source: clip(raw.source, 60),
+      date: String(pick(raw, "date")),
+      created: String(pick(raw, "createdAt")),
+      link: safeHttps(raw.link),
+      order: Number.isFinite(order) ? order : null,
+      images: []
+    };
+  }
+
   const description = type === "news"
     ? pick(raw, "summary", "shortDescription", "description", "body")
     : pick(raw, "subtitle", "shortDescription", "description", "summary");
@@ -362,6 +412,8 @@ function toCardData(type, raw, options = {}) {
     category: clip(raw.category, 60),
     status: clip(raw.status, 60),
     date: String(pick(raw, "date")),
+    endDate: type === "event" ? String(pick(raw, "endDate")) : "",
+    time: type === "event" ? clip(raw.time, 40) : "",
     created: String(pick(raw, "createdAt")),
     order: Number.isFinite(order) ? order : null,
     videoCount: parseVideos(raw.videos).length,
@@ -383,6 +435,15 @@ function toCardData(type, raw, options = {}) {
 /* Новини — від найновіших; решта — за полем order, потім за новизною, потім за назвою */
 function sortCards(type, items) {
   const byTitle = (a, b) => a.title.localeCompare(b.title, "uk");
+  if (type === "event") {
+    // найближчі — першими (за зростанням дати), минулі — наприкінці (від найсвіжіших)
+    return items.sort((a, b) => {
+      const pastA = isPastEvent(a), pastB = isPastEvent(b);
+      if (pastA !== pastB) return pastA ? 1 : -1;
+      const startA = eventStart(a) || 8e15, startB = eventStart(b) || 8e15;
+      return (pastA ? startB - startA : startA - startB) || byTitle(a, b);
+    });
+  }
   return items.sort(type === "news"
     ? (a, b) => parseDate(b.date || b.created) - parseDate(a.date || a.created) || byTitle(a, b)
     : (a, b) => (a.order ?? 1e9) - (b.order ?? 1e9) || parseDate(b.created) - parseDate(a.created) || byTitle(a, b));
@@ -392,12 +453,17 @@ function sortCards(type, items) {
    Одноразовий get() замість постійних onSnapshot: менше з’єднань і читань. */
 async function loadCollection(type, options) {
   const cfg = SECTIONS[type];
-  const { limit = 0, search = false, onLoading, onData, onError } = options;
-  const key = "c." + cfg.collection + (limit ? ".top" + limit : ".all");
+  const { limit = 0, search = false, filter = null, onLoading, onData, onError } = options;
+  // з filter у кеші лежить повний список, а відбір (наприклад «лише майбутні події») робиться щоразу при показі
+  const key = "c." + cfg.collection + (limit && !filter ? ".top" + limit : ".all");
+  const shape = items => {
+    const out = filter ? items.filter(filter) : items;
+    return limit && filter ? out.slice(0, limit) : out;
+  };
   const cached = cache.read(key);
   const hasCache = Array.isArray(cached);
 
-  if (hasCache) onData(cached);
+  if (hasCache) onData(shape(cached));
   else if (onLoading) onLoading();
 
   try {
@@ -406,10 +472,10 @@ async function loadCollection(type, options) {
       type,
       snapshot.docs.map(doc => toCardData(type, { ...plain(doc.data()), id: doc.id }, { search }))
     );
-    if (limit) items = items.slice(0, limit);
+    if (limit && !filter) items = items.slice(0, limit);
 
     if (JSON.stringify(items) !== JSON.stringify(cached)) {
-      onData(items);
+      onData(shape(items));
       cache.write(key, items);
     }
   } catch (error) {
@@ -446,7 +512,14 @@ async function loadDoc(name, apply) {
 function textHead(cfg, data) {
   const head = el("div", "card-head");
   const badge = el("span", "card-badge");
-  badge.appendChild(icon(data.hasFacebook ? "facebook" : cfg.icon));
+  const day = cfg.key === "events" ? parseDate(data.date) : 0;
+  if (day) {                                   // подія: замість значка — «12 / груд»
+    const date = new Date(day);
+    badge.classList.add("card-badge--date");
+    badge.append(el("b", "", String(date.getDate())), el("small", "", date.toLocaleDateString("uk-UA", { month: "short" }).replace(".", "")));
+  } else {
+    badge.appendChild(icon(data.hasFacebook ? "facebook" : cfg.icon));
+  }
   const kind = data.hasFacebook ? (data.facebookKind === "video" ? "Відео у Facebook" : "Допис у Facebook") : cfg.label;
   head.append(badge, el("span", "card-kind", kind));
   return head;
@@ -554,6 +627,13 @@ function buildChips(type, data) {
   } else if (type === "place") {
     add("pin", data.address);
     add("clock", data.hours);
+  } else if (type === "event") {
+    const end = data.endDate && data.endDate !== data.date ? " – " + formatDate(data.endDate) : "";
+    add("calendar", data.date ? formatDate(data.date) + end : "", true);
+    add("clock", data.time, true);
+    add("pin", data.address);
+    add(null, formatPrice(data.price));
+    if (isPastEvent(data)) add(null, "Завершено");
   } else if (type === "project") {
     add(null, data.category, true);
     add(null, data.status ? "Статус: " + data.status : "");
@@ -586,9 +666,11 @@ function externalButton(text, href, iconName) {
 
 function buildCard(type, data) {
   const cfg = SECTIONS[type];
+  if (type === "review") return buildReview(data);
   const card = el("article", "card");
   const body = el("div", "card-body");
   card.appendChild(body);
+  if (type === "event" && isPastEvent(data)) card.classList.add("card--past");
 
   /* Без фото (або фото не завантажились) картка стає текстовою: без великого блоку-заглушки */
   let media = null;
@@ -665,6 +747,45 @@ function buildCard(type, data) {
   if (actions.childNodes.length) body.appendChild(actions);
 
   if (!data.images.length) toTextCard();
+  return card;
+}
+
+/* Відгук: зірки, цитата, автор, джерело */
+function buildReview(data) {
+  const card = el("article", "card review");
+  const body = el("div", "card-body");
+  card.appendChild(body);
+
+  const top = el("div", "review-top");
+  top.appendChild(el("span", "review-mark")).appendChild(icon("quote"));
+  if (data.rating) {
+    const stars = el("div", "stars");
+    stars.setAttribute("role", "img");
+    stars.setAttribute("aria-label", "Оцінка: " + data.rating + " з 5");
+    for (let i = 1; i <= 5; i++) {
+      const star = el("span", "star" + (i <= data.rating ? " is-on" : ""));
+      star.appendChild(icon("star"));
+      stars.appendChild(star);
+    }
+    top.appendChild(stars);
+  }
+  body.appendChild(top);
+
+  body.appendChild(el("p", "review-text", data.description || "Без тексту"));
+
+  const footer = el("div", "review-footer");
+  footer.appendChild(el("strong", "review-author", data.title || "Гість"));
+  const meta = [data.source, data.date ? formatDate(data.date) : ""].filter(Boolean).join(" · ");
+  if (meta) footer.appendChild(el("span", "review-meta", meta));
+  if (data.link) {
+    const link = el("a", "review-link", "Читати оригінал");
+    link.href = data.link;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.appendChild(icon("arrow-up-right"));
+    footer.appendChild(link);
+  }
+  body.appendChild(footer);
   return card;
 }
 
@@ -882,6 +1003,10 @@ function applyContacts(data) {
     email.href = "mailto:" + data.email;
   }
 
+  const reviewLink = safeHttps(data.reviewLink);
+  const leaveReview = $("reviews-leave");
+  if (leaveReview && reviewLink) { leaveReview.href = reviewLink; leaveReview.hidden = false; }
+
   const facebook = safeHttps(data.facebook);
   const instagram = safeHttps(data.instagram);
   if (facebook && $("contact-facebook")) $("contact-facebook").href = facebook;
@@ -1054,6 +1179,7 @@ window.ZV = {
   parseDate, formatDate, formatPrice, makePhone,
   parseVideo, parseVideos, MAX_VIDEOS, parseFacebook,
   parseHours, openStatus, updateOpenStatus, OG_IMAGE, track,
+  eventStart, isPastEvent, buildReview,
   cache, getDb,
   toCardData, sortCards, loadCollection, loadDoc,
   buildCard, renderSkeleton, renderMessage, renderCards, mountSection,
