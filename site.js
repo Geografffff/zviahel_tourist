@@ -864,6 +864,31 @@ const fmtClock = minutes => pad2(Math.floor(minutes / 60) % 24) + ":" + pad2(min
 /* Текст графіка → розклад на тиждень: масив із 7 елементів (0 = неділя), у кожному — інтервали [початок, кінець] у хвилинах.
    Розуміє «Пн–Пт, 09:00–18:00», «Пн–Пт 9–18; Сб 10:00–15:00», «щодня 10:00–19:00 (перерва 13:00–14:00)»,
    «Нд — вихідний», «цілодобово». Якщо нічого не вдалося розібрати — повертає null (позначку не показуємо). */
+/* Графік часто пишуть кількома фразами в одному рядку: «Понеділок — п’ятниця: 09:00–18:00. Субота — неділя: вихідні.»
+   або «Пн–Пт 9–18, Сб 10–15». Розбиваємо на окремі пункти: нова група днів починається там, де між двома групами днів
+   уже є години або слово «вихідні». Групи без цього («Пн, Ср, Пт 10–14», «Пн–Пт та Сб») лишаються разом. */
+const isLetter = char => /[а-яіїєґ]/.test(char || "");
+function dayHits(part) {
+  const re = new RegExp(DAY_RE + "(?:\\s*[-–]\\s*" + DAY_RE + ")?", "g");
+  return [...part.matchAll(re)].filter(hit => !isLetter(part[hit.index - 1]));   // «рецепт» — не «пт»
+}
+function hoursClauses(text) {
+  const clauses = [];
+  for (const part of text.split(/[;\n]+|\.\s+/)) {
+    const hits = dayHits(part);
+    let start = 0;
+    for (let i = 1; i < hits.length; i++) {
+      const between = part.slice(hits[i - 1].index + hits[i - 1][0].length, hits[i].index);
+      if (/\d|вихідн|зачинен|не працю|щодня/.test(between)) {
+        clauses.push(part.slice(start, hits[i].index));
+        start = hits[i].index;
+      }
+    }
+    clauses.push(part.slice(start));
+  }
+  return clauses;
+}
+
 function parseHours(raw) {
   const text = String(raw || "").toLowerCase().replace(/ /g, " ").replace(/[—−‒]/g, "–");
   if (!text.trim()) return null;
@@ -874,7 +899,7 @@ function parseHours(raw) {
     return week.map(() => [[0, 1440]]);
   }
 
-  for (let segment of text.split(/[;\n]+/)) {
+  for (let segment of hoursClauses(text)) {
     // перерва віднімається від робочих годин
     const breaks = [];
     segment = segment.replace(/перерв[аиу]?\s*:?\s*(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})/g,
@@ -884,9 +909,7 @@ function parseHours(raw) {
     let days = [];
     if (/щодня|кожного дня|без вихідних/.test(segment)) days = all;
     else {
-      const re = new RegExp(DAY_RE + "(?:\\s*[-–]\\s*" + DAY_RE + ")?", "g");
-      let match;
-      while ((match = re.exec(segment))) {
+      for (const match of dayHits(segment)) {
         const from = DAY_WORDS[match[1].replace("'", "’")] ?? DAY_WORDS[match[1]];
         if (match[2] === undefined) { days.push(from); continue; }
         const to = DAY_WORDS[match[2].replace("'", "’")] ?? DAY_WORDS[match[2]];
