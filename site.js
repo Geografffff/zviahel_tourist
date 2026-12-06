@@ -348,6 +348,10 @@ function parseFacebook(value) {
 
 /* ---------- Кеш (localStorage може бути недоступний) ---------- */
 
+const isCardData = item => !!item && typeof item === "object" && !Array.isArray(item)
+  && typeof item.id === "string" && typeof item.title === "string" && typeof item.description === "string"
+  && Array.isArray(item.images) && item.images.every(url => typeof url === "string");
+
 const cache = {
   read(key) {
     try {
@@ -460,8 +464,10 @@ async function loadCollection(type, options) {
     const out = filter ? items.filter(filter) : items;
     return limit && filter ? out.slice(0, limit) : out;
   };
-  const cached = cache.read(key);
-  const hasCache = Array.isArray(cached);
+  const stored = cache.read(key);
+  // кеш — це лише localStorage користувача: якщо в ньому щось не схоже на наші картки (старий формат, ручне втручання), ігноруємо його
+  const hasCache = Array.isArray(stored) && stored.every(isCardData);
+  const cached = hasCache ? stored : null;
 
   if (hasCache) onData(shape(cached));
   else if (onLoading) onLoading();
@@ -486,7 +492,8 @@ async function loadCollection(type, options) {
 
 async function loadDoc(name, apply) {
   const key = "d." + name;
-  const cached = cache.read(key);
+  const stored = cache.read(key);
+  const cached = stored && typeof stored === "object" && !Array.isArray(stored) ? stored : null;
   const safeApply = data => {
     try { apply(data); } catch (error) { console.error("siteContent/" + name + ":", error); }
   };
@@ -525,13 +532,27 @@ function textHead(cfg, data) {
   return head;
 }
 
-function makeImage(url, alt) {
+function makeImage(url, alt, deferred = false) {
   const image = document.createElement("img");
-  image.src = url;
-  image.alt = alt;
+  if (deferred) {                      // фото завантажимо пізніше (див. createGallery), щоб не тягти зайвий трафік
+    image.dataset.src = url;
+    image.dataset.alt = alt;
+    image.alt = "";
+  } else {
+    image.src = url;
+    image.alt = alt;
+  }
   image.loading = "lazy";
   image.decoding = "async";
   return image;
+}
+
+function wakeImage(image) {
+  if (!image || !image.dataset.src) return;
+  image.alt = image.dataset.alt || "";
+  image.src = image.dataset.src;
+  delete image.dataset.src;
+  delete image.dataset.alt;
 }
 
 function createGallery(data, cfg, onEmpty) {
@@ -555,14 +576,21 @@ function createGallery(data, cfg, onEmpty) {
   track.setAttribute("aria-roledescription", "карусель");
   track.setAttribute("aria-label", "Фото: " + title);
 
+  /* Трафік: одразу вантажимо лише перше фото; друге — коли перше завантажилось (щоб гортання було миттєвим),
+     решту — щойно людина торкнулась каруселі. Так картка з 3–5 фото не тягне всі фото при відкритті сторінки. */
+  const slides = [];
   urls.forEach((url, index) => {
     const slide = el("div", "gallery-slide");
-    const image = makeImage(url, title + " — фото " + (index + 1));
+    const image = makeImage(url, title + " — фото " + (index + 1), index > 0);
     // фото, що не завантажилось (наприклад, застаріле посилання), прибираємо з каруселі зовсім
-    image.onerror = () => { image.onerror = null; slide.remove(); refresh(); };
+    image.onerror = () => { image.onerror = null; slide.remove(); wakeImage(slides.find(item => item.dataset.src)); refresh(); };
     slide.appendChild(image);
     track.appendChild(slide);
+    slides.push(image);
   });
+  const wakeAll = () => slides.forEach(wakeImage);
+  slides[0].addEventListener("load", () => wakeImage(slides[1]), { once: true });
+  ["pointerdown", "touchstart", "mouseenter", "focusin"].forEach(name => media.addEventListener(name, wakeAll, { once: true, passive: true }));
 
   const count = el("span", "gallery-count");
   count.setAttribute("aria-hidden", "true");
@@ -583,11 +611,13 @@ function createGallery(data, cfg, onEmpty) {
 
   let frame = 0;
   track.addEventListener("scroll", () => {
+    wakeAll();
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(sync);
   }, { passive: true });
 
   function go(direction) {
+    wakeAll();
     const width = track.clientWidth;
     const max = track.scrollWidth - width;
     let target = track.scrollLeft + direction * width;
@@ -901,9 +931,14 @@ function parseHours(raw) {
 
   for (let segment of hoursClauses(text)) {
     // перерва віднімається від робочих годин
+    // («перерва 13:00–14:00», «обід 13:00–14:00», «обідня перерва 13:00–14:00», «13:00–14:00 обід»)
     const breaks = [];
-    segment = segment.replace(/перерв[аиу]?\s*:?\s*(\d{1,2})[:.](\d{2})\s*[-–]\s*(\d{1,2})[:.](\d{2})/g,
-      (_, a, b, c, d) => { breaks.push([clock(a, b), clock(c, d)]); return " "; });
+    const span = "(\\d{1,2})[:.](\\d{2})\\s*[-–]\\s*(\\d{1,2})[:.](\\d{2})";
+    const word = "(?:обід[а-яіїєґ]*(?:\\s+перерв[аиу]?)?|перерв[аиу]?(?:\\s+на\\s+обід)?)";
+    const takeBreak = (_, a, b, c, d) => { breaks.push([clock(a, b), clock(c, d)]); return " "; };
+    segment = segment
+      .replace(new RegExp(word + "\\s*:?\\s*" + span, "g"), takeBreak)
+      .replace(new RegExp(span + "\\s*[—–:,(-]?\\s*" + word + "\\)?", "g"), takeBreak);
 
     // дні: «Пн–Пт», «Пн, Ср, Пт», «щодня»
     let days = [];
