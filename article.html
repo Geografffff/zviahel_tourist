@@ -24,11 +24,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Onest:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="design.css?v=8">
+<link rel="stylesheet" href="design.css?v=9">
 
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script defer src="site.js?v=8"></script>
+<script defer src="site.js?v=9"></script>
 
 <script type="application/ld+json" id="ld-json">{}</script>
 
@@ -52,7 +52,7 @@ html.lock { overflow: hidden; }
 }
 .crumbs li { min-width: 0; overflow-wrap: anywhere; }
 .crumbs li:not(:last-child)::after { content: "/"; margin-left: 10px; opacity: .55; }
-.crumbs a { display: inline-block; padding: 6px 0; color: #fff; text-decoration: none; }
+.crumbs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0; color: #fff; text-decoration: none; }
 .crumbs a:hover { color: var(--orange-light); text-decoration: underline; }
 
 .hero-inner {
@@ -264,6 +264,8 @@ html.lock { overflow: hidden; }
 .social-facade .social-error { color: #8a3a00; font-weight: 600; }
 .social-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
 .social-frame.is-live { border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
+/* Поки матеріал вантажиться, залишаємо місце під нього — інакше блок контактів «стрибає» вниз (CLS) */
+.article-root[aria-busy="true"] { min-height: 90vh; }
 .social-status { display: grid; place-items: center; min-height: 200px; margin: 0; padding: 28px 8px; color: var(--muted); text-align: center; }
 .social-live { min-width: 0; }
 @media (max-width: 600px) {
@@ -371,7 +373,7 @@ html.lock { overflow: hidden; }
   <noscript><p class="noscript-note">Щоб побачити цей матеріал, увімкніть JavaScript у браузері.</p></noscript>
 
   <!-- Сюди скрипт підставляє матеріал; до цього часу — скелетон -->
-  <div id="article" aria-busy="true">
+  <div id="article" aria-busy="true" class="article-root">
     <section class="hero on-dark article-hero" aria-hidden="true">
       <div class="container hero-inner skeleton">
         <div class="hero-text">
@@ -420,7 +422,7 @@ html.lock { overflow: hidden; }
           </div>
           <div class="contact-item contact-item--wide">
             <span class="ico"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-clock"/></svg></span>
-            <div><strong>Графік роботи</strong><span class="val" id="contact-hours">Пн–Пт, 09:00–18:00</span><span class="status-pill" data-open-status hidden><span class="status-dot" aria-hidden="true"></span><span class="status-text"></span></span></div>
+            <div><strong>Графік роботи</strong><span class="val" id="contact-hours">Пн–Пт, 09:00–18:00 (обід 13:00–14:00)</span><span class="status-pill" data-open-status hidden><span class="status-dot" aria-hidden="true"></span><span class="status-text"></span></span></div>
           </div>
         </div>
       </div>
