@@ -592,6 +592,28 @@ h2 { margin: 0 0 12px; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.16; }
   overflow-wrap: anywhere;
 }
 
+/* «Читати повністю» під обрізаним описом (заклади, відгуки) */
+.read-more {
+  position: relative;
+  z-index: 2;
+  align-self: flex-start;
+  min-height: 44px;
+  margin: -10px 0 6px;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: none;
+  color: var(--orange-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.read-more:hover { color: var(--navy); }
+.read-more[hidden] { display: none; }
+.card .card-description.is-open, .review-text.is-open { display: block; overflow: visible; -webkit-line-clamp: unset; }
+
 .actions {
   display: flex;
   flex-wrap: wrap;
