@@ -24,7 +24,7 @@ const FIREBASE_CONFIG = {
 const SITE_URL = "https://geografffff.github.io/zviahel_tourist/";   // для canonical
 const OG_IMAGE = SITE_URL + "og-default.jpg";   // картинка для посилань у Facebook/Telegram, коли в матеріалі немає свого фото
 const DEFAULT_PHONE = "+380673004470";   // запасний номер, поки не прийшли контакти з Firestore
-const CACHE_PREFIX = "zv.cache.v3.";
+const CACHE_PREFIX = "zv.cache.v4.";
 const SPRITE = "icons.svg";
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -382,7 +382,7 @@ function toCardData(type, raw, options = {}) {
     return {
       id: raw.id,
       title: clip(raw.title, 80),
-      description: clip(pick(raw, "description", "summary", "body"), 700),
+      description: clip(pick(raw, "description", "summary", "body"), 2000),
       rating: rating >= 1 && rating <= 5 ? rating : 0,
       source: clip(raw.source, 60),
       date: String(pick(raw, "date")),
@@ -403,14 +403,17 @@ function toCardData(type, raw, options = {}) {
 
   const order = raw.order === "" || raw.order === null || raw.order === undefined ? NaN : Number(raw.order);
 
+  /* Заклади харчування й проживання не мають окремої сторінки, тож їхній текст має поміститися на картці повністю */
+  const roomy = type === "food" || type === "stay";
+
   const data = {
     id: raw.id,
     title: clip(raw.title, 140),
-    description: clip(description, 420),
+    description: clip(description, roomy ? 3000 : 420),
     images,
-    address: clip(raw.address, 120),
-    price: clip(raw.price, 60),
-    hours: clip(raw.hours, 80),
+    address: clip(raw.address, roomy ? 300 : 120),
+    price: clip(raw.price, roomy ? 300 : 60),
+    hours: clip(raw.hours, roomy ? 300 : 80),
     duration: clip(raw.duration, 60),
     format: clip(pick(raw, "format", "typeLabel"), 60),
     category: clip(raw.category, 60),
@@ -694,6 +697,30 @@ function externalButton(text, href, iconName) {
   return link;
 }
 
+/* Кнопка «Читати повністю» для довгого тексту, який на картці обрізається за кількістю рядків.
+   Показується лише тоді, коли текст справді обрізаний (перевіряється після розмітки і при зміні ширини). */
+let expanderCount = 0;
+function addExpander(paragraph) {
+  const toggle = el("button", "read-more", "Читати повністю");
+  toggle.type = "button";
+  toggle.hidden = true;
+  paragraph.id = "card-text-" + (++expanderCount);
+  toggle.setAttribute("aria-controls", paragraph.id);
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.addEventListener("click", () => {
+    const open = paragraph.classList.toggle("is-open");
+    toggle.textContent = open ? "Згорнути" : "Читати повністю";
+    toggle.setAttribute("aria-expanded", String(open));
+  });
+  const measure = () => {
+    if (paragraph.classList.contains("is-open")) return;
+    toggle.hidden = !(paragraph.scrollHeight > paragraph.clientHeight + 1);
+  };
+  if ("ResizeObserver" in window) new ResizeObserver(measure).observe(paragraph);
+  else toggle.hidden = paragraph.textContent.length < 160;
+  return toggle;
+}
+
 function buildCard(type, data) {
   const cfg = SECTIONS[type];
   if (type === "review") return buildReview(data);
@@ -756,7 +783,11 @@ function buildCard(type, data) {
     body.appendChild(meta);
   }
 
-  if (data.description) body.appendChild(el("p", "card-description", data.description));
+  if (data.description) {
+    const description = el("p", "card-description", data.description);
+    body.appendChild(description);
+    if (!cfg.detail) body.appendChild(addExpander(description));      // немає сторінки з повним текстом
+  }
 
   const actions = el("div", "actions");
 
@@ -801,7 +832,9 @@ function buildReview(data) {
   }
   body.appendChild(top);
 
-  body.appendChild(el("p", "review-text", data.description || "Без тексту"));
+  const reviewText = el("p", "review-text", data.description || "Без тексту");
+  body.appendChild(reviewText);
+  if (data.description) body.appendChild(addExpander(reviewText));
 
   const footer = el("div", "review-footer");
   footer.appendChild(el("strong", "review-author", data.title || "Гість"));
