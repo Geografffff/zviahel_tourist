@@ -579,6 +579,9 @@ h2 { margin: 0 0 12px; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.16; }
 }
 .chip--accent { background: var(--orange-soft); border-color: #f7dfca; color: #7a3f0e; }
 
+/* Ціна товару в сувенірній крамниці */
+.card-price { margin: 0 0 12px; color: var(--orange-ink); font-family: var(--font-head); font-size: 24px; font-weight: 700; line-height: 1.2; }
+
 .card-description {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -907,6 +910,7 @@ a.status-pill:focus-visible { outline: 3px solid var(--orange-light); outline-of
   .container { width: calc(100% - 28px); }
   .site-header { padding: 8px 0; }
   .brand-mark { width: 40px; height: 40px; font-size: 22px; border-radius: 12px; }
+  .brand { min-height: 44px; }
   .brand-name { font-size: 14px; }
   .brand-name span { font-size: 11px; }
   .header-inner { min-height: 56px; gap: 10px; padding: 5px 6px 5px 8px; border-radius: 18px; }
@@ -921,6 +925,19 @@ a.status-pill:focus-visible { outline: 3px solid var(--orange-light); outline-of
 
   .tabs { display: grid; grid-template-columns: 1fr 1fr; }
   .tab { justify-content: center; padding: 8px 10px; }
+  /* вкладки каталогу (багато розділів) — одна стрічка, що гортається вбік, а не 5 рядків */
+  nav.tabs {
+    display: flex;
+    flex-wrap: nowrap;
+    margin: 0 -14px 18px;
+    padding: 2px 14px 6px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 14px;
+    scrollbar-width: none;
+  }
+  nav.tabs::-webkit-scrollbar { display: none; }
+  nav.tabs .tab { flex: none; white-space: nowrap; }
 
   .contact-list { grid-template-columns: 1fr; }
   .contact-card { padding: 22px 20px; }
