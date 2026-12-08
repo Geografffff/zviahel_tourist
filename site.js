@@ -76,6 +76,12 @@ const SECTIONS = {
     label: "Проживання", plural: "Де переночувати", icon: "bed", detail: false, cta: "Детальніше",
     title: "Де переночувати у Звягелі", intro: "Готелі та інші варіанти проживання у місті.",
     empty: "Інформація про місця проживання незабаром з’явиться."
+  },
+  souvenir: {
+    key: "souvenirs", collection: "souvenirs", root: "souvenirs-list",
+    label: "Сувенір", plural: "Сувенірна крамниця", icon: "gift", detail: false, cta: "",
+    title: "Сувенірна крамниця", intro: "Пам’ятні подарунки зі Звягеля. Оберіть сувенір і замовте його в туристичному центрі.",
+    empty: "Асортимент крамниці незабаром з’явиться."
   }
 };
 
@@ -404,7 +410,7 @@ function toCardData(type, raw, options = {}) {
   const order = raw.order === "" || raw.order === null || raw.order === undefined ? NaN : Number(raw.order);
 
   /* Заклади харчування й проживання не мають окремої сторінки, тож їхній текст має поміститися на картці повністю */
-  const roomy = type === "food" || type === "stay";
+  const roomy = type === "food" || type === "stay" || type === "souvenir";
 
   const data = {
     id: raw.id,
@@ -657,6 +663,8 @@ function buildChips(type, data) {
     add("clock", data.hours);
   } else if (type === "news") {
     add("calendar", data.date ? formatDate(data.date) : "");
+  } else if (type === "souvenir") {
+    // ціна — окремим великим рядком (див. buildCard), чипів немає
   } else if (type === "place") {
     add("pin", data.address);
     add("clock", data.hours);
@@ -704,7 +712,7 @@ function addExpander(paragraph) {
   const toggle = el("button", "read-more", "Читати повністю");
   toggle.type = "button";
   toggle.hidden = true;
-  paragraph.id = "card-text-" + (++expanderCount);
+  if (!paragraph.id) paragraph.id = "card-text-" + (++expanderCount);
   toggle.setAttribute("aria-controls", paragraph.id);
   toggle.setAttribute("aria-expanded", "false");
   toggle.addEventListener("click", () => {
@@ -714,7 +722,9 @@ function addExpander(paragraph) {
   });
   const measure = () => {
     if (paragraph.classList.contains("is-open")) return;
-    toggle.hidden = !(paragraph.scrollHeight > paragraph.clientHeight + 1);
+    const clipped = paragraph.scrollHeight > paragraph.clientHeight + 1;
+    toggle.hidden = !clipped;
+    paragraph.classList.toggle("is-clipped", clipped);   // затемнення краю лише там, де текст справді обрізаний
   };
   if ("ResizeObserver" in window) new ResizeObserver(measure).observe(paragraph);
   else toggle.hidden = paragraph.textContent.length < 160;
@@ -771,6 +781,11 @@ function buildCard(type, data) {
   }
   body.appendChild(heading);
 
+  if (type === "souvenir") {
+    const price = formatPrice(data.price);
+    if (price) body.appendChild(el("p", "card-price", price));
+  }
+
   const chips = buildChips(type, data);
   if (chips.length) {
     const meta = el("div", "meta");
@@ -799,6 +814,7 @@ function buildCard(type, data) {
   }
 
   if (type === "tour") actions.appendChild(phoneButton(data.phone, "Записатися", true));
+  if (type === "souvenir") actions.appendChild(phoneButton(data.phone, "Замовити за телефоном", true));
   if ((type === "food" || type === "stay") && data.phone) {
     actions.appendChild(phoneButton(data.phone, "Зателефонувати", false));
   }
@@ -1253,7 +1269,7 @@ window.ZV = {
   eventStart, isPastEvent, buildReview,
   cache, getDb,
   toCardData, sortCards, loadCollection, loadDoc,
-  buildCard, renderSkeleton, renderMessage, renderCards, mountSection,
+  buildCard, addExpander, renderSkeleton, renderMessage, renderCards, mountSection,
   setPhone, applyContacts, setMeta, init
 };
 })();
