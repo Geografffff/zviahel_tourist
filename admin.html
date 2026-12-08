@@ -397,13 +397,14 @@ const FIREBASE_CONFIG = {
 // Лише для зручності інтерфейсу: хто НЕ адмін, не побачить панель. Справжній захист — isAdmin() у правилах Firestore.
 const ADMIN_UIDS = [
   "6l0nN1oKvCYorigm0MHGycuBV9j1",
-  "ODzRXdYQJjMqV7k6jquwZMj1hnd2"
+  "ODzRXdYQJjMqV7k6jquwZMj1hnd2",
+  "cxGuYWaC3gT0YL7nd16H9t7lNJw2"
 ];
 
 // Ці ліміти дзеркально повторюють firestore.rules
 const SITE_URL = "https://geografffff.github.io/zviahel_tourist/";
 const MAX = { title: 200, short: 300, long: 20000, url: 2000, photos: 30, videos: 10, route: 40, routeLine: 1000 };
-const BACKUP_COLLECTIONS = ["places", "tours", "news", "projects", "food", "stay", "events", "reviews", "siteContent"];
+const BACKUP_COLLECTIONS = ["places", "tours", "news", "projects", "food", "stay", "souvenirs", "events", "reviews", "siteContent"];
 
 /* ================= Опис розділів і полів ================= */
 
@@ -439,7 +440,8 @@ const SECTIONS = {
       F("news_title", "Заголовок «Новини»"), F("news_intro", "Вступ до «Новин»", "textarea", { rows: 3 }),
       F("projects_title", "Заголовок «Наші проєкти»"), F("projects_intro", "Вступ до «Наших проєктів»", "textarea", { rows: 3 }),
       F("events_title", "Заголовок «Афіша»"), F("events_intro", "Вступ до «Афіші»", "textarea", { rows: 3 }),
-      F("reviews_title", "Заголовок «Відгуки»"), F("reviews_intro", "Вступ до «Відгуків»", "textarea", { rows: 3 })
+      F("reviews_title", "Заголовок «Відгуки»"), F("reviews_intro", "Вступ до «Відгуків»", "textarea", { rows: 3 }),
+      F("souvenirs_title", "Заголовок «Сувенірна крамниця»"), F("souvenirs_intro", "Вступ до «Сувенірної крамниці»", "textarea", { rows: 3 })
     ]
   },
   about: {
@@ -616,6 +618,18 @@ const SECTIONS = {
       F("phone", "Телефон"),
       F("mapLink", "Посилання на Google Maps", "url", { full: true }),
       F("link", "Сайт або сторінка бронювання", "url", { full: true }),
+      ORDER, PUBLISHED
+    ]
+  },
+  souvenirs: {
+    group: "items", icon: "gift", title: "Сувенірна крамниця", mode: "collection", collection: "souvenirs",
+    desc: "Сувеніри та подарунки: фото, опис і ціна.",
+    note: "Товар з’явиться на сайті лише після вмикання «Опубліковано». Замовлення відвідувачі роблять за телефоном центру.",
+    fields: [
+      TITLE("Назва товару"),
+      F("price", "Ціна", "text", { required: true, help: "Наприклад: 250 або 250 грн. Якщо вказати лише число, на сайті додасться «грн»." }),
+      ...PHOTOS,
+      F("description", "Опис", "textarea", { required: true, rows: 6, help: "Розмір, матеріал, що входить до набору тощо." }),
       ORDER, PUBLISHED
     ]
   }
@@ -2018,7 +2032,7 @@ $("sitemapBtn").addEventListener("click", async () => {
   try {
     const today = new Date().toISOString().slice(0, 10);
     const entries = [{ loc: SITE_URL, lastmod: today, priority: "1.0" }];
-    [["tours", "0.8"], ["places", "0.8"], ["events", "0.7"], ["news", "0.7"], ["projects", "0.7"], ["food", "0.6"], ["stay", "0.6"], ["gettingHere", "0.6"]]
+    [["tours", "0.8"], ["places", "0.8"], ["events", "0.7"], ["news", "0.7"], ["projects", "0.7"], ["food", "0.6"], ["stay", "0.6"], ["souvenirs", "0.6"], ["gettingHere", "0.6"]]
       .forEach(([key, priority]) => entries.push({ loc: SITE_URL + "catalog.html?section=" + key, lastmod: today, priority }));
 
     let count = 0;
