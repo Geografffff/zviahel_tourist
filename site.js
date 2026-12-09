@@ -80,7 +80,7 @@ const SECTIONS = {
   souvenir: {
     key: "souvenirs", collection: "souvenirs", root: "souvenirs-list",
     label: "Сувенір", plural: "Сувенірна крамниця", icon: "gift", detail: false, cta: "",
-    title: "Сувенірна крамниця", intro: "Пам’ятні подарунки зі Звягеля. Оберіть сувенір і замовте його в туристичному центрі.",
+    title: "Сувенірна крамниця", intro: "Пам’ятні подарунки зі Звягеля. Оберіть сувенір і замовте його за номером телефону або завітайте особисто за адресою: м. Звягель, фойє Палацу культури імені Лесі Українки.",
     empty: "Асортимент крамниці незабаром з’явиться."
   }
 };
@@ -95,7 +95,7 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const finePointer = window.matchMedia("(hover: hover) and (pointer: fine)");
 const scrollBehavior = () => (reducedMotion.matches ? "auto" : "smooth");
 
-const state = { phone: DEFAULT_PHONE, hours: "" };
+const state = { phone: DEFAULT_PHONE, hours: "", shopPhone: "" };
 let db = null;
 
 function el(tag, className, text) {
@@ -219,6 +219,18 @@ function makePhone(value) {
   if (!match) return "";
   const phone = match[0].replace(/[^\d+]/g, "");
   return phone.replace(/\D/g, "").length >= 10 ? phone : "";
+}
+
+/* Телефони крамниці: по одному в рядку, після номера (або перед ним) може стояти підпис — «+38 067 300 4470 — Олена» */
+function parsePhoneLines(value) {
+  return String(value || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 6).map(line => {
+    const found = line.match(/\+?\(?\d[\d\s().-]{7,}\d/);
+    const tel = found ? makePhone(found[0]) : "";
+    if (!tel) return null;
+    const rest = (line.slice(0, found.index) + " " + line.slice(found.index + found[0].length))
+      .replace(/^[\s—–|:,-]+|[\s—–|:,-]+$/g, "").replace(/\s{2,}/g, " ");
+    return { tel, display: found[0].trim(), label: rest.slice(0, 60) };
+  }).filter(Boolean);
 }
 
 /* ---------- Відео (YouTube, Vimeo) ----------
@@ -685,12 +697,16 @@ function buildChips(type, data) {
   return chips;
 }
 
-function phoneButton(phone, text, primary) {
+function phoneButton(phone, text, primary, kind) {
   const link = el("a", "btn" + (primary ? "" : " btn--outline"));
-  link.href = "tel:" + (phone || state.phone);
+  const shop = kind === "shop";
+  link.href = "tel:" + (phone || (shop && state.shopPhone) || state.phone);
   if (!phone) {
-    link.classList.add("js-phone");     // номер із контактів оновиться, коли прийдуть дані
-    link.dataset.booking = "default";
+    if (shop) link.classList.add("js-shop-phone");        // номер крамниці з Firestore підставиться, коли прийдуть дані
+    if (!(shop && state.shopPhone)) {
+      link.classList.add("js-phone");     // номер із контактів оновиться, коли прийдуть дані
+      link.dataset.booking = "default";
+    }
   }
   link.append(icon("phone"), document.createTextNode(text));
   return link;
@@ -814,7 +830,7 @@ function buildCard(type, data) {
   }
 
   if (type === "tour") actions.appendChild(phoneButton(data.phone, "Записатися", true));
-  if (type === "souvenir") actions.appendChild(phoneButton(data.phone, "Замовити за телефоном", true));
+  if (type === "souvenir") actions.appendChild(phoneButton(data.phone, "Замовити за телефоном", true, "shop"));
   if ((type === "food" || type === "stay") && data.phone) {
     actions.appendChild(phoneButton(data.phone, "Зателефонувати", false));
   }
@@ -1120,6 +1136,72 @@ function applyContacts(data) {
   if (instagram && $("contact-instagram")) $("contact-instagram").href = instagram;
 }
 
+/* ---------- Сувенірна крамниця: телефони та соцмережі (siteContent/shop) ---------- */
+
+const SHOP_LINKS = [["facebook", "Facebook"], ["instagram", "Instagram"], ["telegram", "Telegram"], ["tiktok", "TikTok"]];
+
+function buildShopPanel(data, level) {
+  const phones = parsePhoneLines(data.phones);
+  const links = SHOP_LINKS.map(([key, label]) => [label, safeHttps(data[key])]);
+  const other = safeHttps(data.otherLink);
+  if (other) links.push([String(data.otherLabel || "").trim().slice(0, 40) || "Посилання", other]);
+  const socials = links.filter(([, url]) => url);
+  const note = String(data.note || "").trim();
+  if (!phones.length && !socials.length && !note) return null;
+
+  const panel = el("section", "shop-panel");
+  const heading = el("h" + (level === 2 ? 2 : 3), "", "Замовлення та контакти");
+  heading.id = "shop-panel-title-" + (++expanderCount);
+  panel.setAttribute("aria-labelledby", heading.id);
+  panel.appendChild(heading);
+  if (note) panel.appendChild(el("p", "shop-note", note));
+
+  if (phones.length) {
+    const row = el("div", "shop-phones");
+    phones.forEach(item => {
+      const link = el("a", "btn shop-phone");
+      link.href = "tel:" + item.tel;
+      link.appendChild(icon("phone"));
+      link.appendChild(el("span", "", item.display));
+      if (item.label) link.appendChild(el("span", "shop-phone-label", item.label));
+      row.appendChild(link);
+    });
+    panel.appendChild(row);
+  }
+  if (socials.length) {
+    const row = el("div", "shop-socials");
+    socials.forEach(([label, url]) => {
+      const link = el("a", "btn btn--outline");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.append(document.createTextNode(label), icon("arrow-up-right"));
+      row.appendChild(link);
+    });
+    panel.appendChild(row);
+  }
+  return panel;
+}
+
+function applyShop(data) {
+  const intro = String(data.intro || "").trim();
+  if (intro) document.querySelectorAll("[data-shop-intro]").forEach(node => { node.textContent = intro; });   // шапка крамниці
+  const phones = parsePhoneLines(data.phones);
+  if (phones.length) {
+    state.shopPhone = phones[0].tel;
+    document.querySelectorAll("a.js-shop-phone").forEach(link => {
+      link.href = "tel:" + state.shopPhone;
+      link.classList.remove("js-phone");               // тепер номер крамниці, а не центру
+      delete link.dataset.booking;
+    });
+  }
+  document.querySelectorAll("[data-shop-contacts]").forEach(slot => {
+    slot.replaceChildren();
+    const panel = buildShopPanel(data, Number(slot.dataset.level) === 2 ? 2 : 3);
+    if (panel) slot.appendChild(panel);
+  });
+}
+
 /* ---------- Керування <head> для сторінок, що змінюють вміст ---------- */
 
 function setMeta({ title, description, path }) {
@@ -1157,119 +1239,4 @@ function showConsentNotice() {
   box.setAttribute("role", "region");
   box.setAttribute("aria-label", "Статистика відвідувань");
 
-  const text = el("p", "consent-text", "Ми рахуємо відвідування сайту (Google Analytics), щоб знати, що цікавить гостей. Дозволити cookie для статистики?");
-  const actions = el("div", "consent-actions");
-  const allow = el("button", "btn", "Дозволити");
-  const deny = el("button", "btn btn--outline", "Ні, дякую");
-  allow.type = deny.type = "button";
-
-  const choose = value => {
-    saveConsent(value);
-    if (typeof window.gtag === "function") window.gtag("consent", "update", { analytics_storage: value });
-    box.remove();
-  };
-  allow.addEventListener("click", () => choose("granted"));
-  deny.addEventListener("click", () => choose("denied"));
-  actions.append(allow, deny);
-  box.append(text, actions);
-  document.body.appendChild(box);
-}
-
-function initAnalytics() {
-  const id = FIREBASE_CONFIG.measurementId;
-  const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
-  if (!id || (local && !window.ZV_FORCE_ANALYTICS) || navigator.doNotTrack === "1") return;
-
-  window.dataLayer = window.dataLayer || [];
-  window.gtag = function () { window.dataLayer.push(arguments); };
-  const saved = readConsent();
-  window.gtag("consent", "default", {
-    analytics_storage: saved === "granted" ? "granted" : "denied",
-    ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied"
-  });
-  window.gtag("js", new Date());
-  window.gtag("config", id, { allow_google_signals: false, allow_ad_personalization_signals: false });
-
-  const script = document.createElement("script");
-  script.async = true;
-  script.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(id);
-  document.head.appendChild(script);
-
-  // клік по телефону, пошті й соцмережах — найкорисніші «дії» для центру
-  document.addEventListener("click", event => {
-    const link = event.target.closest("a[href]");
-    if (!link) return;
-    const href = link.getAttribute("href") || "";
-    if (href.startsWith("tel:")) track("phone_click");
-    else if (href.startsWith("mailto:")) track("email_click");
-    else if (/facebook\.com|instagram\.com/.test(link.hostname || "")) track("social_click", { network: /facebook/.test(link.hostname) ? "facebook" : "instagram" });
-  });
-
-  if (saved === null) setTimeout(showConsentNotice, 1500);
-
-  // змінити рішення можна будь-коли
-  const row = document.querySelector(".footer-row");
-  if (row && !row.querySelector(".consent-settings")) {
-    const button = el("button", "consent-settings", "Налаштування статистики");
-    button.type = "button";
-    button.addEventListener("click", showConsentNotice);
-    row.appendChild(button);
-  }
-}
-
-/* ---------- Спільна ініціалізація сторінки ---------- */
-
-function init() {
-  // шапка стає «скляною», щойно сторінку прокрутили
-  const header = document.querySelector(".site-header");
-  if (header) {
-    const syncHeader = () => header.classList.toggle("is-scrolled", window.scrollY > 8);
-    syncHeader();
-    window.addEventListener("scroll", syncHeader, { passive: true });
-  }
-
-  const year = $("year");
-  if (year) year.textContent = new Date().getFullYear();
-
-  // графік роботи з HTML (поки не прийшли контакти з бази) → позначка «Зараз відчинено»
-  const hoursNode = $("contact-hours");
-  if (hoursNode && !state.hours) state.hours = hoursNode.textContent;
-  updateOpenStatus();
-  setInterval(updateOpenStatus, 60000);
-
-  initAnalytics();
-
-  const backTop = $("backTop");
-  if (backTop) {
-    backTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: scrollBehavior() }));
-    window.addEventListener("scroll", () => {
-      backTop.classList.toggle("visible", window.scrollY > 450);
-    }, { passive: true });
-  }
-
-  // На комп’ютері tel: марний: «Записатися» веде до контактів (на цій чи на головній сторінці).
-  // На телефоні лишається звичайний дзвінок.
-  document.addEventListener("click", event => {
-    const link = event.target.closest("a[data-booking]");
-    if (!link || !finePointer.matches) return;
-    event.preventDefault();
-    const contacts = $("contacts");
-    if (contacts) contacts.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
-    else location.href = "index.html#contacts";
-  });
-}
-
-window.ZV = {
-  SECTIONS, SITE_URL, typeByKey, state,
-  $, el, icon, enc, scrollBehavior, reducedMotion,
-  safeHttps, pick, clip, setText, plain,
-  parseDate, formatDate, formatPrice, makePhone,
-  parseVideo, parseVideos, MAX_VIDEOS, parseFacebook,
-  parseHours, openStatus, updateOpenStatus, OG_IMAGE, track,
-  eventStart, isPastEvent, buildReview,
-  cache, getDb,
-  toCardData, sortCards, loadCollection, loadDoc,
-  buildCard, addExpander, renderSkeleton, renderMessage, renderCards, mountSection,
-  setPhone, applyContacts, setMeta, init
-};
-})();
+  const text = el("p", "consent-text", "Ми рахуємо відвідування сайту (Google Analytics), щоб знати, що цікавить гостей. Дозволити cookie для статистики
