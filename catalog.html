@@ -16,11 +16,11 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Onest:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="design.css?v=11">
+<link rel="stylesheet" href="design.css?v=12">
 
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script defer src="site.js?v=11"></script>
+<script defer src="site.js?v=12"></script>
 
 <style>
 /* Лише те, що потрібно каталогу. Спільні стилі — у design.css */
@@ -115,6 +115,9 @@ main { min-height: 45vh; padding: 28px 0 72px; }
       <a class="tab" data-section="gettingHere" href="catalog.html?section=gettingHere"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-bus"/></svg> Як дістатися</a>
     </nav>
 
+    <!-- Телефони та соцмережі крамниці (лише у вкладці «Сувенірна крамниця»); заповнюються в адмінці -->
+    <div id="shop-contacts" data-shop-contacts data-level="2"></div>
+
     <div class="toolbar" id="toolbar">
       <div class="search">
         <svg class="icon" aria-hidden="true"><use href="icons.svg#i-search"/></svg>
@@ -170,6 +173,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("catalog-title").textContent = cfg.title;
   $("catalog-intro").textContent = cfg.intro;
+  if (cfg.key === "souvenirs") {                      // крамниця: свій вступ, телефони й соцмережі беремо з адмінки
+    $("catalog-intro").dataset.shopIntro = "";
+    ZV.loadDoc("shop", ZV.applyShop);
+  }
   ZV.setMeta({
     title: cfg.title + " — Звягель Туристичний",
     description: cfg.intro,
