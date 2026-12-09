@@ -781,6 +781,30 @@ h2 { margin: 0 0 12px; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.16; }
 .social-links--grid .social-label { grid-column: 1 / -1; }
 .social-links--grid .social-link { min-width: 0; padding: 8px 12px; font-size: 14px; line-height: 1.25; text-align: center; }
 
+/* ---------- Сувенірна крамниця: телефони та соцмережі ---------- */
+.shop-panel {
+  display: grid;
+  gap: 14px;
+  margin: 0 0 28px;
+  padding: 22px 24px;
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--orange);
+  border-radius: var(--radius);
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+.shop-panel > h2, .shop-panel > h3 { margin: 0; font-family: var(--font-head); font-size: 22px; line-height: 1.25; }
+.shop-note { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.shop-phones, .shop-socials { display: flex; flex-wrap: wrap; gap: 10px; }
+.shop-phone { white-space: nowrap; }
+.shop-phone-label { padding-left: 8px; border-left: 1px solid rgba(16,33,59,.35); font-size: 14px; font-weight: 600; white-space: normal; }
+@media (max-width: 600px) {
+  .shop-panel { gap: 12px; margin-bottom: 20px; padding: 16px; }
+  .shop-panel > h2, .shop-panel > h3 { font-size: 19px; }
+  .shop-phones .btn { flex: 1 1 100%; justify-content: center; }
+  .shop-socials .btn { flex: 1 1 calc(50% - 5px); justify-content: center; }
+}
+
 /* ---------- Підвал та «вгору» ---------- */
 .footer { padding: 24px 0; background: #091326; color: #cbd5e1; font-size: 14px; }
 .footer a { display: inline-flex; align-items: center; min-height: 44px; color: #fff; }
