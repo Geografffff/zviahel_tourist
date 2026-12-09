@@ -1239,4 +1239,119 @@ function showConsentNotice() {
   box.setAttribute("role", "region");
   box.setAttribute("aria-label", "Статистика відвідувань");
 
-  const text = el("p", "consent-text", "Ми рахуємо відвідування сайту (Google Analytics), щоб знати, що цікавить гостей. Дозволити cookie для статистики
+  const text = el("p", "consent-text", "Ми рахуємо відвідування сайту (Google Analytics), щоб знати, що цікавить гостей. Дозволити cookie для статистики?");
+  const actions = el("div", "consent-actions");
+  const allow = el("button", "btn", "Дозволити");
+  const deny = el("button", "btn btn--outline", "Ні, дякую");
+  allow.type = deny.type = "button";
+
+  const choose = value => {
+    saveConsent(value);
+    if (typeof window.gtag === "function") window.gtag("consent", "update", { analytics_storage: value });
+    box.remove();
+  };
+  allow.addEventListener("click", () => choose("granted"));
+  deny.addEventListener("click", () => choose("denied"));
+  actions.append(allow, deny);
+  box.append(text, actions);
+  document.body.appendChild(box);
+}
+
+function initAnalytics() {
+  const id = FIREBASE_CONFIG.measurementId;
+  const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  if (!id || (local && !window.ZV_FORCE_ANALYTICS) || navigator.doNotTrack === "1") return;
+
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = function () { window.dataLayer.push(arguments); };
+  const saved = readConsent();
+  window.gtag("consent", "default", {
+    analytics_storage: saved === "granted" ? "granted" : "denied",
+    ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied"
+  });
+  window.gtag("js", new Date());
+  window.gtag("config", id, { allow_google_signals: false, allow_ad_personalization_signals: false });
+
+  const script = document.createElement("script");
+  script.async = true;
+  script.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(id);
+  document.head.appendChild(script);
+
+  // клік по телефону, пошті й соцмережах — найкорисніші «дії» для центру
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a[href]");
+    if (!link) return;
+    const href = link.getAttribute("href") || "";
+    if (href.startsWith("tel:")) track("phone_click");
+    else if (href.startsWith("mailto:")) track("email_click");
+    else if (/facebook\.com|instagram\.com/.test(link.hostname || "")) track("social_click", { network: /facebook/.test(link.hostname) ? "facebook" : "instagram" });
+  });
+
+  if (saved === null) setTimeout(showConsentNotice, 1500);
+
+  // змінити рішення можна будь-коли
+  const row = document.querySelector(".footer-row");
+  if (row && !row.querySelector(".consent-settings")) {
+    const button = el("button", "consent-settings", "Налаштування статистики");
+    button.type = "button";
+    button.addEventListener("click", showConsentNotice);
+    row.appendChild(button);
+  }
+}
+
+/* ---------- Спільна ініціалізація сторінки ---------- */
+
+function init() {
+  // шапка стає «скляною», щойно сторінку прокрутили
+  const header = document.querySelector(".site-header");
+  if (header) {
+    const syncHeader = () => header.classList.toggle("is-scrolled", window.scrollY > 8);
+    syncHeader();
+    window.addEventListener("scroll", syncHeader, { passive: true });
+  }
+
+  const year = $("year");
+  if (year) year.textContent = new Date().getFullYear();
+
+  // графік роботи з HTML (поки не прийшли контакти з бази) → позначка «Зараз відчинено»
+  const hoursNode = $("contact-hours");
+  if (hoursNode && !state.hours) state.hours = hoursNode.textContent;
+  updateOpenStatus();
+  setInterval(updateOpenStatus, 60000);
+
+  initAnalytics();
+
+  const backTop = $("backTop");
+  if (backTop) {
+    backTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: scrollBehavior() }));
+    window.addEventListener("scroll", () => {
+      backTop.classList.toggle("visible", window.scrollY > 450);
+    }, { passive: true });
+  }
+
+  // На комп’ютері tel: марний: «Записатися» веде до контактів (на цій чи на головній сторінці).
+  // На телефоні лишається звичайний дзвінок.
+  document.addEventListener("click", event => {
+    const link = event.target.closest("a[data-booking]");
+    if (!link || !finePointer.matches) return;
+    event.preventDefault();
+    const contacts = $("contacts");
+    if (contacts) contacts.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+    else location.href = "index.html#contacts";
+  });
+}
+
+window.ZV = {
+  SECTIONS, SITE_URL, typeByKey, state,
+  $, el, icon, enc, scrollBehavior, reducedMotion,
+  safeHttps, pick, clip, setText, plain,
+  parseDate, formatDate, formatPrice, makePhone,
+  parseVideo, parseVideos, MAX_VIDEOS, parseFacebook,
+  parseHours, openStatus, updateOpenStatus, OG_IMAGE, track,
+  eventStart, isPastEvent, buildReview,
+  cache, getDb,
+  toCardData, sortCards, loadCollection, loadDoc,
+  buildCard, addExpander, applyShop, parsePhoneLines, renderSkeleton, renderMessage, renderCards, mountSection,
+  setPhone, applyContacts, setMeta, init
+};
+})();
