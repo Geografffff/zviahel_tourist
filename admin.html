@@ -441,7 +441,7 @@ const SECTIONS = {
       F("projects_title", "Заголовок «Наші проєкти»"), F("projects_intro", "Вступ до «Наших проєктів»", "textarea", { rows: 3 }),
       F("events_title", "Заголовок «Афіша»"), F("events_intro", "Вступ до «Афіші»", "textarea", { rows: 3 }),
       F("reviews_title", "Заголовок «Відгуки»"), F("reviews_intro", "Вступ до «Відгуків»", "textarea", { rows: 3 }),
-      F("souvenirs_title", "Заголовок «Сувенірна крамниця»"), F("souvenirs_intro", "Вступ до «Сувенірної крамниці»", "textarea", { rows: 3 })
+      F("souvenirs_title", "Заголовок «Сувенірна крамниця»")
     ]
   },
   about: {
@@ -482,6 +482,25 @@ const SECTIONS = {
       F("body", "Текст про те, як дістатися", "textarea", { rows: 10 }),
       F("mapLink", "Посилання на Google Maps міста", "url", { full: true }),
       F("directionsLink", "Посилання на маршрут у Google Maps", "url", { full: true })
+    ]
+  },
+  shopInfo: {
+    group: "texts", icon: "gift", title: "Крамниця: контакти", mode: "doc", doc: "shop",
+    desc: "Телефони для замовлення та соціальні мережі сувенірної крамниці.",
+    note: "Ці дані показуються у вкладці «Сувенірна крамниця» та в блоці крамниці на головній. Перший номер підставляється в кнопки «Замовити за телефоном». Самі товари додаються в розділі «Сувенірна крамниця».",
+    fields: [
+      F("intro", "Текст у шапці крамниці", "textarea", { rows: 4, help: "Показується під назвою у вкладці «Сувенірна крамниця» та в блоці крамниці на головній. Порожньо — стандартний текст з адресою (фойє Палацу культури імені Лесі Українки)." }),
+      F("phones", "Телефони для замовлення", "phones", {
+        rows: 4,
+        help: "По одному номеру в рядку, до 6 номерів. Після номера можна дописати підпис: +38 067 300 4470 — Олена. Якщо поле порожнє, використовується телефон туристичного центру."
+      }),
+      F("note", "Як замовити (необов’язково)", "textarea", { rows: 3, help: "Наприклад: самовивіз у туристичному центрі, оплата під час отримання, відправка Новою поштою." }),
+      F("facebook", "Facebook", "url", { full: true }),
+      F("instagram", "Instagram", "url", { full: true }),
+      F("telegram", "Telegram", "url", { full: true, help: "Наприклад: https://t.me/ваш_нік" }),
+      F("tiktok", "TikTok", "url", { full: true }),
+      F("otherLabel", "Назва іншого посилання", "text", { help: "Наприклад: Viber, Сайт, Prom.ua. Порожньо — підпис буде «Посилання»." }),
+      F("otherLink", "Інше посилання", "url", { full: true })
     ]
   },
 
@@ -630,6 +649,7 @@ const SECTIONS = {
       F("price", "Ціна", "text", { required: true, help: "Наприклад: 250 або 250 грн. Якщо вказати лише число, на сайті додасться «грн»." }),
       ...PHOTOS,
       F("description", "Опис", "textarea", { required: true, rows: 6, help: "Розмір, матеріал, що входить до набору тощо." }),
+      F("phone", "Телефон для цього товару (необов’язково)", "text", { help: "Якщо порожньо — береться перший номер зі сторінки «Крамниця: контакти», а якщо й його немає — телефон центру." }),
       ORDER, PUBLISHED
     ]
   }
@@ -641,6 +661,11 @@ const GROUPS = { texts: "Тексти сайту", items: "Матеріали" }
 const $ = id => document.getElementById(id);
 const SVG_NS = "http://www.w3.org/2000/svg";
 const text = value => String(value === undefined || value === null ? "" : value).trim();
+/* рядок телефону крамниці: має містити номер хоча б із 10 цифр (підпис до або після номера дозволений) */
+const phoneLine = line => {
+  const found = String(line).match(/\+?\(?\d[\d\s().-]{7,}\d/);
+  return !!found && found[0].replace(/\D/g, "").length >= 10;
+};
 
 function el(tag, className, content) {
   const node = document.createElement(tag);
@@ -1222,7 +1247,7 @@ $("addBtn").addEventListener("click", () => openEditor(SECTIONS[state.section], 
 
 /* ================= Редактор: поля ================= */
 
-const MULTILINE = ["textarea", "urls", "videos", "route"];
+const MULTILINE = ["textarea", "urls", "videos", "route", "phones"];
 
 function valueForField(def, source) {
   const value = source ? source[def.name] : undefined;
@@ -1464,6 +1489,16 @@ function readForm(controls, { isNew }) {
       if (bad) fail(control, "Не вдалося розпізнати посилання на відео: " + bad.slice(0, 60) + (bad.length > 60 ? "…" : "") + ". Підтримуються YouTube і Vimeo (https://).");
       else if (lines.length > MAX.videos) fail(control, "Забагато відео: дозволено до " + MAX.videos + ".");
       else data[name] = lines;
+      return;
+    }
+
+    if (def.type === "phones") {
+      const lines = input.value.split(/\r?\n/).map(text).filter(Boolean);
+      const bad = lines.find(line => !phoneLine(line));
+      if (bad) fail(control, "Рядок «" + bad.slice(0, 40) + (bad.length > 40 ? "…" : "") + "» не схожий на номер телефону. Вкажіть номер разом із кодом, наприклад +38 067 300 4470.");
+      else if (lines.length > 6) fail(control, "Забагато номерів: дозволено до 6.");
+      else if (lines.some(line => line.length > 120)) fail(control, "Один із рядків задовгий (понад 120 символів).");
+      else data[name] = lines.join("\n");
       return;
     }
 
