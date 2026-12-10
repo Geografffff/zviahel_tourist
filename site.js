@@ -553,14 +553,79 @@ function textHead(cfg, data) {
   return head;
 }
 
+/* Фото з Postimages — це оригінали на кілька мегабайтів: на телефоні з повільним інтернетом вони «висять» сірим блоком.
+   Для карток просимо в безкоштовного сервісу wsrv.nl стиснену копію (≈ 800 px, WebP, зазвичай 50–150 КБ).
+   Якщо копія не завантажилась — одразу беремо оригінал. Щоб вимкнути стискання, достатньо поставити IMAGE_PROXY = "". */
+const IMAGE_PROXY = "https://wsrv.nl/";
+const IMAGE_PROXY_HOSTS = /(^|\.)(postimg\.cc|postimages\.org)$/i;
+
+/* Фото, завантажені через адмінку, лежать у Cloudinary. Додаємо до адреси «рецепт»: потрібна ширина, найлегший
+   формат (WebP/AVIF, якщо браузер вміє) і розумна якість. Якщо адреса вже містить свої перетворення — не чіпаємо. */
+function cloudinaryImage(url, width) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "https:" || parsed.hostname.toLowerCase() !== "res.cloudinary.com") return url;
+    const match = parsed.pathname.match(/^(\/[^/]+\/image\/upload\/)(v\d+\/.+)$/);
+    if (!match) return url;
+    return parsed.origin + match[1] + "f_auto,q_auto,w_" + (width || 800) + ",c_limit/" + match[2] + parsed.search;
+  } catch {
+    return url;
+  }
+}
+
+function lightImage(url, width) {
+  const cloud = cloudinaryImage(url, width);
+  if (cloud !== url) return cloud;
+  try {
+    const parsed = new URL(url);
+    if (!IMAGE_PROXY || parsed.protocol !== "https:" || !IMAGE_PROXY_HOSTS.test(parsed.hostname)) return url;
+    return IMAGE_PROXY + "?url=" + encodeURIComponent(parsed.href) + "&w=" + (width || 800) + "&q=78&output=webp&we";
+  } catch {
+    return url;
+  }
+}
+
+/* Те саме для готового <img> (галерея на сторінці допису): легка копія, а якщо вона не відкрилась — оригінал */
+function setLightSrc(image, url, width) {
+  const light = lightImage(url, width);
+  if (light === url) {
+    delete image.dataset.original;
+    image.src = url;
+    return;
+  }
+  image.dataset.original = url;
+  if (!image.dataset.lightHook) {
+    image.dataset.lightHook = "1";
+    image.addEventListener("error", () => {
+      const original = image.dataset.original;
+      if (!original) return;
+      delete image.dataset.original;
+      image.src = original;
+    });
+  }
+  image.src = light;
+}
+
 function makeImage(url, alt, deferred = false) {
   const image = document.createElement("img");
+  const light = lightImage(url, 800);
+  if (light !== url) {
+    image.dataset.original = url;
+    // стиснена копія не відкрилась — один раз пробуємо оригінал; лише якщо й він не відкрився, спрацьовує звичайна обробка помилки
+    image.addEventListener("error", event => {
+      const original = image.dataset.original;
+      if (!original) return;
+      delete image.dataset.original;
+      event.stopImmediatePropagation();
+      image.src = original;
+    });
+  }
   if (deferred) {                      // фото завантажимо пізніше (див. createGallery), щоб не тягти зайвий трафік
-    image.dataset.src = url;
+    image.dataset.src = light;
     image.dataset.alt = alt;
     image.alt = "";
   } else {
-    image.src = url;
+    image.src = light;
     image.alt = alt;
   }
   image.loading = "lazy";
@@ -1351,7 +1416,7 @@ window.ZV = {
   eventStart, isPastEvent, buildReview,
   cache, getDb,
   toCardData, sortCards, loadCollection, loadDoc,
-  buildCard, addExpander, applyShop, parsePhoneLines, renderSkeleton, renderMessage, renderCards, mountSection,
+  buildCard, addExpander, applyShop, parsePhoneLines, lightImage, cloudinaryImage, setLightSrc, renderSkeleton, renderMessage, renderCards, mountSection,
   setPhone, applyContacts, setMeta, init
 };
 })();

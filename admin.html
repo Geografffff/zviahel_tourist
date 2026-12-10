@@ -197,6 +197,19 @@ main { width: min(1240px, calc(100% - 32px)); margin: 24px auto 60px; }
 .pv.bad img { opacity: 0; }
 .pv.bad::after { content: "не відкрилось"; position: absolute; inset: 0; display: grid; place-items: center; padding: 4px; color: var(--red); font-size: 11px; font-weight: 700; text-align: center; }
 
+/* ---------- Завантаження фото ---------- */
+.upload { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.upload-status { flex: 1 1 200px; min-width: 0; font-size: 14px; color: var(--muted); }
+.upload-status.ok { color: var(--green); font-weight: 600; }
+.upload-status.error { color: var(--red); font-weight: 600; }
+.upload-bar { flex: 1 1 100%; height: 6px; overflow: hidden; border-radius: 999px; background: #e1e8f1; }
+.upload-bar[hidden] { display: none; }
+.upload-bar span { display: block; height: 100%; width: 0; background: var(--orange); transition: width .15s; }
+.media-howto { margin: 0 0 16px; padding: 14px 16px 14px 36px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); font-size: 14.5px; line-height: 1.6; }
+.media-howto li + li { margin-top: 6px; }
+.media-warn { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #f0c78a; border-radius: 12px; background: #fff6e8; color: #7a3d05; font-size: 14.5px; line-height: 1.55; }
+.media-warn[hidden] { display: none; }
+
 .editor-actions { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; padding: 12px 0; border-top: 1px solid var(--line); background: #fff; }
 .editor-actions .spacer { flex: 1; }
 .status { margin-top: 8px; font-size: 14px; }
@@ -412,8 +425,8 @@ const F = (name, label, type = "text", o = {}) => ({ name, label, type, ...o });
 const TITLE = label => F("title", label, "text", { required: true, full: true, max: MAX.title });
 
 const PHOTOS = [
-  F("image", "Основне фото", "url", { full: true, preview: true, help: "Пряме посилання на зображення, що починається з https://" }),
-  F("images", "Додаткові фото", "urls", { preview: true, rows: 4, help: "По одному посиланню в рядку, до " + MAX.photos + " фото." })
+  F("image", "Основне фото", "url", { full: true, preview: true, upload: true, help: "Натисніть «Завантажити фото» або вставте пряме посилання, що починається з https://" }),
+  F("images", "Додаткові фото", "urls", { preview: true, upload: true, rows: 4, help: "Можна вибрати одразу кілька фото. Або вставте посилання — по одному в рядку, до " + MAX.photos + " фото." })
 ];
 const VIDEOS = F("videos", "Відео", "videos", {
   preview: true, rows: 3,
@@ -434,7 +447,7 @@ const SECTIONS = {
     fields: [
       F("hero_title", "Головний заголовок", "text", { full: true }),
       F("hero_subtitle", "Вступний текст", "textarea", { rows: 4 }),
-      F("hero_image", "Фото тла головного екрана", "url", { full: true, preview: true }),
+      F("hero_image", "Фото тла головного екрана", "url", { full: true, preview: true, upload: true }),
       F("places_title", "Заголовок «Цікавинки»"), F("places_intro", "Вступ до «Цікавинок»", "textarea", { rows: 3 }),
       F("tours_title", "Заголовок «Екскурсії»"), F("tours_intro", "Вступ до «Екскурсій»", "textarea", { rows: 3 }),
       F("news_title", "Заголовок «Новини»"), F("news_intro", "Вступ до «Новин»", "textarea", { rows: 3 }),
@@ -501,6 +514,22 @@ const SECTIONS = {
       F("tiktok", "TikTok", "url", { full: true }),
       F("otherLabel", "Назва іншого посилання", "text", { help: "Наприклад: Viber, Сайт, Prom.ua. Порожньо — підпис буде «Посилання»." }),
       F("otherLink", "Інше посилання", "url", { full: true })
+    ]
+  },
+
+  media: {
+    group: "settings", icon: "image", title: "Завантаження фото", mode: "doc", doc: "media", store: "adminSettings",
+    desc: "Одноразове налаштування безкоштовного сервісу Cloudinary для фото.",
+    note: "Після налаштування біля полів «Основне фото» та «Додаткові фото» з’явиться кнопка «Завантажити фото». Фото стискаються ще в браузері, тож і з телефона завантажуються швидко.",
+    howto: [
+      "Зареєструйтеся на cloudinary.com — тариф Free безкоштовний, банківська картка не потрібна.",
+      "Скопіюйте «Cloud name» — він показується у кабінеті Cloudinary угорі (також у Settings → API Keys).",
+      "Відкрийте Settings → Upload → вкладка Upload presets → Add upload preset. Поставте Signing mode: Unsigned. За бажанням вкажіть папку (наприклад, zviahel) і дозволені формати (jpg, png, webp, gif, heic). Збережіть preset і скопіюйте його назву.",
+      "Вставте обидва значення нижче та натисніть «Зберегти»."
+    ],
+    fields: [
+      F("cloudName", "Cloud name", "text", { required: true, max: 60, pattern: /^[A-Za-z0-9_-]{2,60}$/, patternMsg: "Cloud name — це лише латинські літери, цифри, дефіс або підкреслення, без пробілів і без https://.", help: "Наприклад: dxyz12abc" }),
+      F("uploadPreset", "Upload preset (назва)", "text", { required: true, max: 100, pattern: /^[A-Za-z0-9_.-]{2,100}$/, patternMsg: "Назва preset — латинські літери, цифри, дефіс, крапка або підкреслення, без пробілів.", help: "Наприклад: zviahel_unsigned. Preset обов’язково має бути в режимі Unsigned." })
     ]
   },
 
@@ -654,7 +683,7 @@ const SECTIONS = {
     ]
   }
 };
-const GROUPS = { texts: "Тексти сайту", items: "Матеріали" };
+const GROUPS = { texts: "Тексти сайту", items: "Матеріали", settings: "Налаштування" };
 
 /* ================= Допоміжні ================= */
 
@@ -887,6 +916,9 @@ const state = {
   query: "",
   editing: null,         // { cfg, id, isNew, controls, initial, trigger }
   saving: false,
+  uploading: 0,          // скільки фото зараз вантажиться
+  media: undefined,      // налаштування Cloudinary: undefined — ще не читали, null — не налаштовано
+  mediaDenied: false,    // Firestore не дозволив читати/писати adminSettings (правила не оновлено)
   token: 0
 };
 
@@ -1245,6 +1277,323 @@ async function deleteRecord(cfg, record, { fromEditor = false } = {}) {
 
 $("addBtn").addEventListener("click", () => openEditor(SECTIONS[state.section], null, { trigger: "add" }));
 
+/* ================= Завантаження фото (Cloudinary, unsigned) ================= */
+
+/*
+  Як це працює: фото стискається в браузері (до 1600 px, JPEG) і відправляється прямо в Cloudinary
+  разом з назвою «unsigned preset». У відповідь приходить постійне https-посилання, яке ми вставляємо в поле.
+  Cloud name і назва preset — не паролі, а адреса й «правила» завантаження; зберігаються у Firestore
+  (adminSettings/media), куди має доступ лише адміністратор.
+*/
+const MEDIA_LOCAL_KEY = "zv.admin.media.v1";
+const UPLOAD = {
+  maxSide: 1600,                 // довша сторона після стискання, px
+  quality: 0.85,                 // якість JPEG
+  keepBelow: 1200 * 1024,        // малі JPEG-файли, які вже вкладаються в розмір, не перекодовуємо
+  maxBytes: 10 * 1024 * 1024,    // ліміт безкоштовного тарифу Cloudinary на один файл
+  maxFiles: 10,                  // за один раз
+  timeout: 120000
+};
+const CLOUD_NAME_RE = /^[A-Za-z0-9_-]{2,60}$/;
+const UPLOAD_PRESET_RE = /^[A-Za-z0-9_.-]{2,100}$/;
+const IMAGE_NAME_RE = /\.(jpe?g|png|webp|gif|heic|heif|avif|bmp)$/i;
+
+const mediaValid = value => !!value && typeof value === "object" && CLOUD_NAME_RE.test(text(value.cloudName)) && UPLOAD_PRESET_RE.test(text(value.uploadPreset));
+const mediaClean = value => ({ cloudName: text(value.cloudName), uploadPreset: text(value.uploadPreset) });
+const isDenied = error => !!error && (error.code === "permission-denied" || /permission|insufficient/i.test(String(error.message || "")));
+
+function readMediaLocal() {
+  try {
+    const value = JSON.parse(localStorage.getItem(MEDIA_LOCAL_KEY));
+    return mediaValid(value) ? mediaClean(value) : null;
+  } catch { return null; }
+}
+
+function writeMediaLocal(value) {
+  try { localStorage.setItem(MEDIA_LOCAL_KEY, JSON.stringify(value)); return true; }
+  catch { return false; }
+}
+
+async function getMedia() {
+  if (state.media !== undefined) return state.media;
+  let remote = null;
+  let cacheable = true;
+  try {
+    const snapshot = await db.collection("adminSettings").doc("media").get();
+    state.mediaDenied = false;
+    remote = snapshot.exists ? plain(snapshot.data()) : null;
+  } catch (error) {
+    console.warn("Налаштування фото:", error);
+    state.mediaDenied = isDenied(error);
+    cacheable = state.mediaDenied;                 // тимчасову помилку мережі не запам’ятовуємо
+  }
+  const value = mediaValid(remote) ? mediaClean(remote) : readMediaLocal();
+  if (cacheable) state.media = value;
+  return value;
+}
+
+async function saveMedia(data, stamp) {
+  const value = mediaClean(data);
+  try {
+    await db.collection("adminSettings").doc("media").set({ ...value, updatedAt: stamp }, { merge: true });
+    state.mediaDenied = false;
+    state.media = value;
+    try { localStorage.removeItem(MEDIA_LOCAL_KEY); } catch { /* не критично */ }
+    return "cloud";
+  } catch (error) {
+    if (!isDenied(error) || !writeMediaLocal(value)) throw error;
+    state.mediaDenied = true;
+    state.media = value;
+    return "local";
+  }
+}
+
+function buildHowto(cfg) {
+  const box = el("div", "field full");
+  if (state.mediaDenied) {
+    box.appendChild(el("p", "media-warn", "Правила Firestore ще не містять дозволу для налаштувань адмінпанелі. Налаштування збережуться лише в цьому браузері. Щоб вони працювали скрізь, опублікуйте оновлений файл firestore.rules: Firebase Console → Firestore Database → Rules → вставити текст → Publish."));
+  }
+  const list = el("ol", "media-howto");
+  cfg.howto.forEach(step => list.appendChild(el("li", "", step)));
+  box.appendChild(list);
+  const link = el("a", "btn btn--ghost btn--sm", "Відкрити cloudinary.com");
+  link.href = "https://cloudinary.com/users/register_free";
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  box.appendChild(link);
+  return box;
+}
+
+/* ---- стискання ---- */
+
+async function decodeImage(file) {
+  if (window.createImageBitmap) {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      return { source: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close && bitmap.close() };
+    } catch { /* пробуємо через <img> */ }
+  }
+  const url = URL.createObjectURL(file);
+  const image = new Image();
+  image.src = url;
+  try { await image.decode(); }
+  catch (error) { URL.revokeObjectURL(url); throw error; }
+  return { source: image, width: image.naturalWidth, height: image.naturalHeight, release: () => URL.revokeObjectURL(url) };
+}
+
+async function shrinkImage(file) {
+  const decoded = await decodeImage(file);
+  try {
+    const { width, height } = decoded;
+    if (!width || !height) throw new Error("empty image");
+    const scale = Math.min(1, UPLOAD.maxSide / Math.max(width, height));
+    const isJpeg = file.type === "image/jpeg";
+    if (scale === 1 && isJpeg && file.size <= UPLOAD.keepBelow) return file;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";                      // прозорі PNG стануть на білому тлі, а не чорними
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(decoded.source, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", UPLOAD.quality));
+    canvas.width = canvas.height = 0;                // звільняємо пам’ять (важливо для iPhone)
+    if (!blob) throw new Error("canvas export failed");
+    if (scale === 1 && isJpeg && blob.size >= file.size) return file;
+    return blob;
+  } finally {
+    decoded.release();
+  }
+}
+
+async function prepareImage(file) {
+  let result = file;
+  if (file.type !== "image/gif") {                  // GIF не чіпаємо, щоб не втратити анімацію
+    try { result = await shrinkImage(file); }
+    catch (error) { console.warn("Стискання не вдалося, шлемо оригінал:", error); result = file; }
+  }
+  if (result.size > UPLOAD.maxBytes) throw new Error("Фото завелике (понад 10 МБ), а стиснути його не вдалося. Спробуйте інше фото або зменште його.");
+  return result;
+}
+
+/* ---- відправка ---- */
+
+function explainUploadError(status, message) {
+  const msg = String(message || "");
+  if (/must be whitelisted|unsigned/i.test(msg)) return "Цей preset не в режимі Unsigned. У Cloudinary: Settings → Upload → Upload presets → відкрийте preset → Signing mode: Unsigned → Save.";
+  if (/preset/i.test(msg) && /(not found|invalid|disabled)/i.test(msg)) return "Cloudinary не знайшов upload preset з такою назвою. Перевірте назву в розділі «Завантаження фото».";
+  if (/cloud[_ ]?name/i.test(msg) || status === 404) return "Cloudinary не знайшов акаунт із таким Cloud name. Перевірте його в розділі «Завантаження фото».";
+  if (/too large|size/i.test(msg) || status === 413) return "Фото завелике для безкоштовного тарифу Cloudinary (ліміт 10 МБ).";
+  if (/format|not allowed|invalid image|unsupported/i.test(msg)) return "Cloudinary не прийняв цей файл: " + msg;
+  if (status === 420 || status === 429) return "Перевищено ліміт Cloudinary. Спробуйте трохи пізніше.";
+  return "Cloudinary відповів помилкою" + (status ? " (" + status + ")" : "") + (msg ? ": " + msg : ".");
+}
+
+function uploadToCloudinary(blob, name, media, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "https://api.cloudinary.com/v1_1/" + encodeURIComponent(media.cloudName) + "/image/upload");
+    xhr.timeout = UPLOAD.timeout;
+    xhr.upload.onprogress = event => { if (event.lengthComputable) onProgress(event.loaded / event.total); };
+    xhr.onerror = () => reject(new Error("Не вдалося з’єднатися з Cloudinary. Перевірте інтернет і спробуйте ще раз."));
+    xhr.ontimeout = () => reject(new Error("Завантаження тривало надто довго. Перевірте інтернет і спробуйте ще раз."));
+    xhr.onload = () => {
+      let body = {};
+      try { body = JSON.parse(xhr.responseText) || {}; } catch { /* не JSON */ }
+      const url = typeof body.secure_url === "string" ? body.secure_url : "";
+      if (xhr.status >= 200 && xhr.status < 300 && url) {
+        const expected = "https://res.cloudinary.com/" + media.cloudName.toLowerCase() + "/image/upload/";
+        if (url.toLowerCase().startsWith(expected) && url.length <= MAX.url) resolve(url);
+        else reject(new Error("Cloudinary повернув незвичну адресу фото. Спробуйте ще раз."));
+        return;
+      }
+      reject(new Error(explainUploadError(xhr.status, body.error && body.error.message)));
+    };
+    const form = new FormData();
+    form.append("upload_preset", media.uploadPreset);
+    const base = String(name || "photo").replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "_").slice(0, 60) || "photo";
+    const ext = blob.type === "image/jpeg" ? ".jpg" : (/\.[A-Za-z0-9]{2,5}$/.exec(name || "") || [".jpg"])[0];
+    form.append("file", blob, base + ext);
+    xhr.send(form);
+  });
+}
+
+/* ---- кнопка біля поля ---- */
+
+function createUploader(control) {
+  const { def } = control;
+  const multiple = def.type === "urls";
+  const node = el("div", "upload");
+
+  const picker = document.createElement("input");
+  picker.type = "file";
+  picker.accept = "image/*";
+  picker.multiple = multiple;
+  picker.hidden = true;
+  picker.tabIndex = -1;
+  picker.name = "photo_file_" + def.name;
+
+  const pick = button("btn btn--ghost js-upload", "Завантажити фото", "image");
+  const setup = button("btn btn--ghost js-upload-setup", "Налаштувати", "edit");
+  setup.hidden = true;
+  const status = el("span", "upload-status");
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  const bar = el("div", "upload-bar");
+  bar.hidden = true;
+  const fill = el("span");
+  bar.appendChild(fill);
+  node.append(pick, setup, picker, status, bar);
+
+  const say = (message, kind = "") => { status.textContent = message; status.className = "upload-status" + (kind ? " " + kind : ""); };
+  const needSetup = () => {
+    setup.hidden = false;
+    say("Спершу один раз налаштуйте завантаження (розділ «Завантаження фото» в меню).", "error");
+  };
+
+  const api = {
+    node,
+    idle() {
+      if (state.uploading) return;
+      if (state.media) { setup.hidden = true; say(""); }
+      else if (state.media === null) needSetup();
+    }
+  };
+
+  setup.addEventListener("click", async () => { await openSection("media"); });
+
+  pick.addEventListener("click", async () => {
+    if (state.uploading) return;
+    if (state.media === undefined) {
+      // налаштування ще вантажаться: вікно вибору файлу після очікування браузер може заблокувати
+      say("Перевіряємо налаштування…");
+      await getMedia();
+      if (state.media) say("Усе готово — натисніть «Завантажити фото» ще раз.");
+      else needSetup();
+      return;
+    }
+    if (!state.media) { needSetup(); return; }
+    picker.click();
+  });
+
+  picker.addEventListener("change", () => {
+    const files = [...picker.files];
+    picker.value = "";
+    if (files.length) run(files);
+  });
+
+  async function run(chosen) {
+    const media = state.media;
+    if (!mediaValid(media)) { needSetup(); return; }
+
+    const current = def.type === "urls" ? [...new Set(control.input.value.split(/\r?\n/).map(text).filter(Boolean))] : [];
+    const room = def.type === "urls" ? MAX.photos - current.length : 1;
+    if (room <= 0) { say("Уже є максимум фото (" + MAX.photos + "). Видаліть зайві посилання з поля.", "error"); return; }
+
+    const images = chosen.filter(file => /^image\//.test(file.type) || IMAGE_NAME_RE.test(file.name));
+    const skipped = chosen.length - images.length;
+    const queue = images.slice(0, Math.min(UPLOAD.maxFiles, room));
+    const cut = images.length - queue.length;
+    if (!queue.length) { say("Це не схоже на фото. Виберіть файл у форматі JPG, PNG, WebP чи HEIC.", "error"); return; }
+
+    state.uploading++;
+    pick.disabled = true;
+    bar.hidden = false;
+    let done = 0;
+    let lastError = "";
+    try {
+      for (let index = 0; index < queue.length; index++) {
+        const file = queue[index];
+        const prefix = queue.length > 1 ? "Фото " + (index + 1) + " з " + queue.length + ": " : "";
+        fill.style.width = "0%";
+        try {
+          say(prefix + "готуємо…");
+          const blob = await prepareImage(file);
+          say(prefix + "завантажуємо…");
+          const url = await uploadToCloudinary(blob, file.name, media, ratio => {
+            fill.style.width = Math.round(ratio * 100) + "%";
+            say(prefix + "завантажуємо… " + Math.round(ratio * 100) + "%");
+          });
+          if (!control.wrap.isConnected) return;       // редактор закрили, поки йшло завантаження
+          putUploaded(control, url);
+          done++;
+        } catch (error) {
+          if (!control.wrap.isConnected) return;
+          lastError = (error && error.message) || "Невідома помилка.";
+          console.error("Завантаження фото:", error);
+        }
+      }
+    } finally {
+      state.uploading--;
+      pick.disabled = false;
+      bar.hidden = true;
+    }
+
+    const notes = [];
+    if (skipped) notes.push("не фото: " + skipped);
+    if (cut) notes.push("не влізло: " + cut);
+    const tail = notes.length ? " (" + notes.join(", ") + ")" : "";
+    if (done === queue.length && !lastError) say("Готово: завантажено " + done + (done === 1 ? " фото" : " фото") + tail + ". Не забудьте натиснути «Зберегти».", "ok");
+    else if (done) say("Завантажено " + done + " з " + queue.length + tail + ". Помилка: " + lastError, "error");
+    else say(lastError, "error");
+  }
+
+  return api;
+}
+
+function putUploaded(control, url) {
+  const input = control.input;
+  if (control.def.type === "urls") {
+    const lines = input.value.split(/\r?\n/).map(text).filter(Boolean);
+    if (!lines.includes(url)) lines.push(url);
+    input.value = lines.join("\n");
+  } else {
+    input.value = url;
+  }
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 /* ================= Редактор: поля ================= */
 
 const MULTILINE = ["textarea", "urls", "videos", "route", "phones"];
@@ -1314,6 +1663,11 @@ function createControl(def, value) {
   input.id = id;
   input.name = def.name;
   control.input = input;
+
+  if (def.upload) {
+    control.uploader = createUploader(control);
+    wrap.appendChild(control.uploader.node);
+  }
 
   if (def.preview) {
     control.previews = el("div", "previews");
@@ -1534,6 +1888,7 @@ function readForm(controls, { isNew }) {
     if (limit && value.length > limit) { fail(control, "Задовго: " + value.length + " із " + limit + " символів."); return; }
     if (value && def.type === "url" && !isHttps(value)) { fail(control, "Потрібне повне посилання, що починається з https://"); return; }
     if (value && def.type === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) { fail(control, "Схоже, адреса пошти введена з помилкою."); return; }
+    if (value && def.pattern && !def.pattern.test(value)) { fail(control, def.patternMsg || "Неправильний формат."); return; }
     data[name] = value;
   });
 
@@ -1553,6 +1908,13 @@ function updateDirty() {
 }
 
 async function guardLeave() {
+  if (state.editing && state.uploading) {
+    return askConfirm({
+      title: "Фото ще завантажується",
+      message: "Якщо піти зараз, завантаження перерветься і фото не потрапить у поле.",
+      ok: "Піти", cancel: "Зачекати", danger: true
+    });
+  }
   if (!state.editing || !isDirty()) return true;
   return askConfirm({
     title: "Є незбережені зміни",
@@ -1572,7 +1934,16 @@ function openEditor(cfg, record, { duplicate = false, trigger = "" } = {}) {
   }
 
   const controls = cfg.fields.map(def => createControl(def, valueForField(def, source)));
-  $("fields").replaceChildren(...controls.map(control => control.wrap));
+  const nodes = controls.map(control => control.wrap);
+  if (cfg.howto) nodes.unshift(buildHowto(cfg));
+  $("fields").replaceChildren(...nodes);
+
+  // Підтягуємо налаштування Cloudinary заздалегідь, щоб вікно вибору файлу відкривалося одразу після натискання
+  if (controls.some(control => control.uploader)) {
+    getMedia().then(() => {
+      if (state.editing && state.editing.controls === controls) controls.forEach(control => control.uploader && control.uploader.idle());
+    });
+  }
 
   state.editing = {
     cfg, controls, isNew, trigger,
@@ -1645,7 +2016,7 @@ $("deleteBtn").addEventListener("click", () => {
 });
 
 window.addEventListener("beforeunload", event => {
-  if (isDirty()) { event.preventDefault(); event.returnValue = ""; }
+  if (isDirty() || state.uploading) { event.preventDefault(); event.returnValue = ""; }
 });
 
 document.addEventListener("keydown", event => {
@@ -1676,11 +2047,16 @@ $("editorView").addEventListener("submit", async event => {
   if (temporary.length) {
     const goOn = await askConfirm({
       title: "Фото з Facebook зникнуть",
-      message: "Посилань на фото з Facebook чи Instagram: " + temporary.length + ". Вони тимчасові: через кілька днів або тижнів соцмережа перестане їх віддавати, і замість фото на сайті буде заглушка. Краще завантажити фото на постійне місце (наприклад, у папку img у репозиторії сайту) і вставити нове посилання.",
+      message: "Посилань на фото з Facebook чи Instagram: " + temporary.length + ". Вони тимчасові: через кілька днів або тижнів соцмережа перестане їх віддавати, і замість фото на сайті буде заглушка. Краще завантажити фото кнопкою «Завантажити фото» під полем — воно збережеться назавжди.",
       ok: "Все одно зберегти",
       cancel: "Повернутися до редагування"
     });
     if (!goOn) return;
+  }
+
+  if (state.uploading) {
+    setStatus("editorStatus", "Зачекайте, поки завершиться завантаження фото, і натисніть «Зберегти» ще раз.", "error");
+    return;
   }
 
   state.saving = true;
@@ -1691,14 +2067,24 @@ $("editorView").addEventListener("submit", async event => {
   const stamp = firebase.firestore.FieldValue.serverTimestamp();
   try {
     if (cfg.mode === "doc") {
-      const ref = db.collection("siteContent").doc(cfg.doc);
-      const payload = cfg.nested ? { [cfg.nested]: data, updatedAt: stamp } : { ...data, updatedAt: stamp };
-      await ref.set(payload, { merge: true });
+      let savedLocally = false;
+      if (cfg.doc === "media" && cfg.store === "adminSettings") {
+        savedLocally = (await saveMedia(data, stamp)) === "local";
+      } else {
+        const ref = db.collection(cfg.store || "siteContent").doc(cfg.doc);
+        const payload = cfg.nested ? { [cfg.nested]: data, updatedAt: stamp } : { ...data, updatedAt: stamp };
+        await ref.set(payload, { merge: true });
+      }
       state.docRecord = { ...(state.docRecord || {}), ...data };
       editing.initial = JSON.stringify(readRaw(controls));
       updateDirty();
-      setStatus("editorStatus", "Збережено.", "ok");
-      toast("Збережено.");
+      if (savedLocally) {
+        setStatus("editorStatus", "Збережено лише в цьому браузері: правила Firestore ще не оновлено (див. підказку вгорі).", "error");
+        toast("Збережено лише в цьому браузері.", { error: true });
+      } else {
+        setStatus("editorStatus", "Збережено.", "ok");
+        toast("Збережено.");
+      }
     } else {
       const collection = db.collection(cfg.collection);
       if (isNew) await collection.add({ ...data, createdAt: stamp, updatedAt: stamp });
@@ -1728,9 +2114,15 @@ async function loadDocument(cfg) {
   $("list").replaceChildren(el("div", "empty", "Завантаження…"));
 
   try {
-    const snapshot = await db.collection("siteContent").doc(cfg.doc).get();
+    let data;
+    if (cfg.doc === "media" && cfg.store === "adminSettings") {
+      state.media = undefined;                       // завжди читаємо свіже значення
+      data = (await getMedia()) || {};
+    } else {
+      const snapshot = await db.collection(cfg.store || "siteContent").doc(cfg.doc).get();
+      data = snapshot.exists ? plain(snapshot.data()) : {};
+    }
     if (token !== state.token) return;
-    const data = snapshot.exists ? plain(snapshot.data()) : {};
     // старий формат головної: тексти лежали в полі texts
     const record = cfg.nested && data[cfg.nested] && typeof data[cfg.nested] === "object" ? { ...data, ...data[cfg.nested] } : data;
     state.docRecord = record;
