@@ -20,13 +20,15 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23f58220'/%3E%3Cg fill='none' stroke='%2310213b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='16' cy='16' r='9'/%3E%3Cpath d='m20.5 11.5-2.2 6.8-6.8 2.2 2.2-6.8z'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="favicon.ico?v=16" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=16">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=16">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://firestore.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Onest:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="design.css?v=15">
+<link rel="stylesheet" href="design.css?v=16">
 
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script defer src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -39,6 +41,7 @@
   "name": "Звягель Туристичний",
   "description": "Екскурсії, історія міста, спадщина Лесі Українки та туристичні маршрути Звягеля.",
   "url": "https://geografffff.github.io/zviahel_tourist/",
+  "logo": "https://geografffff.github.io/zviahel_tourist/emblem.png",
   "address": {
     "@type": "PostalAddress",
     "streetAddress": "вул. Героїв Майдану, 13",
@@ -396,7 +399,7 @@
   <div class="container header-inner">
 
     <a class="brand" href="#home" aria-label="Звягель Туристичний — на початок сторінки">
-      <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-compass"/></svg></span>
+      <img class="brand-emblem" src="emblem.png" width="135" height="176" alt="" decoding="async">
       <span class="brand-name">
         ЗВЯГЕЛЬ
         <span>ТУРИСТИЧНИЙ</span>
