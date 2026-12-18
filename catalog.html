@@ -67,9 +67,19 @@ main { min-height: 45vh; padding: 28px 0 72px; }
 
 .catalog-info { grid-column: 1 / -1; }
 
+.audio-promo { display: flex; align-items: center; gap: 16px; margin: 0 0 24px; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; box-shadow: var(--shadow); }
+.audio-promo > .icon { flex: none; width: 52px; height: 52px; padding: 13px; border-radius: 14px; background: var(--navy); color: var(--orange); }
+.audio-promo-text { flex: 1 1 auto; min-width: 0; }
+.audio-promo h2 { margin: 0 0 4px; font-family: var(--font-head); font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; }
+.audio-promo p { margin: 0; color: var(--muted); }
+.audio-promo .btn { flex: none; }
+
 @media (max-width: 600px) {
   main { padding: 20px 0 48px; }
   .search { max-width: none; flex-basis: 100%; }
+  .audio-promo { flex-wrap: wrap; }
+  .audio-promo-text { flex-basis: calc(100% - 70px); }
+  .audio-promo .btn { width: 100%; }
 }
 </style>
 </head>
@@ -118,6 +128,16 @@ main { min-height: 45vh; padding: 28px 0 72px; }
 
     <!-- Телефони та соцмережі крамниці (лише у вкладці «Сувенірна крамниця»); заповнюються в адмінці -->
     <div id="shop-contacts" data-shop-contacts data-level="2"></div>
+
+    <!-- Аудіогід: показується лише у вкладці «Проєкти» й лише якщо є хоча б один опублікований гід -->
+    <aside id="audio-promo" class="audio-promo" aria-labelledby="audio-promo-title" hidden>
+      <svg class="icon" aria-hidden="true"><use href="icons.svg#i-headphones"/></svg>
+      <div class="audio-promo-text">
+        <h2 id="audio-promo-title">Аудіогід</h2>
+        <p id="audio-promo-text">Слухайте розповіді про експонати просто на своєму телефоні.</p>
+      </div>
+      <a class="btn" id="audio-promo-link" href="audioguide.html">Відкрити аудіогід</a>
+    </aside>
 
     <div class="toolbar" id="toolbar">
       <div class="search">
@@ -288,9 +308,29 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  /* ----- Аудіогід (лише у вкладці «Проєкти») ----- */
+
+  async function showAudioPromo() {
+    try {
+      const snapshot = await ZV.getDb().collection("audioguides").where("published", "==", true).limit(2).get();
+      if (snapshot.empty) return;
+      const link = $("audio-promo-link");
+      if (snapshot.size === 1) {                       // один гід — ведемо прямо до нього
+        const guide = ZV.plain(snapshot.docs[0].data()) || {};
+        link.href = "audioguide.html?id=" + encodeURIComponent(snapshot.docs[0].id);
+        if (typeof guide.title === "string" && guide.title.trim()) $("audio-promo-title").textContent = guide.title.trim();
+        if (typeof guide.subtitle === "string" && guide.subtitle.trim()) $("audio-promo-text").textContent = guide.subtitle.trim();
+      }
+      $("audio-promo").hidden = false;
+    } catch (error) {
+      console.warn("Аудіогіди:", error);                // правила ще не оновлено або немає мережі — блок просто не показуємо
+    }
+  }
+
   /* ----- Старт ----- */
 
   ZV.init();
+  if (cfg.key === "projects") showAudioPromo();
 
   if (isGettingHere) {
     loadGettingHere();
