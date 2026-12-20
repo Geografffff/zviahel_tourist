@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#10213b">
 <meta name="color-scheme" content="light">
 <title>Аудіогід — Звягель Туристичний</title>
-<meta name="description" content="Аудіогід залами музею: слухайте розповіді про експонати просто на своєму телефоні. Звягель Туристичний.">
+<meta name="description" content="Аудіогід: слухайте розповіді екскурсії просто на своєму телефоні. Звягель Туристичний.">
 <meta name="robots" content="index, follow">
 
 <link rel="icon" href="favicon.ico?v=16" sizes="any">
@@ -30,13 +30,19 @@
 
 main { min-height: 45vh; padding: 28px 0 72px; }
 body.ag-lock { overflow: hidden; }
+/* поки внизу екрана міні-плеєр, нічого не ховаємо під ним */
+body.ag-has-dock main { padding-bottom: 120px; }
+body.ag-has-dock .footer { padding-bottom: 96px; }
+body.ag-has-dock .back-top { bottom: calc(86px + env(safe-area-inset-bottom)); }
+
+.icon--fill { fill: currentColor; }
 
 /* ---------- Список гідів ---------- */
 .ag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 22px; }
 .ag-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; box-shadow: var(--shadow); color: inherit; text-decoration: none; transition: transform .24s, box-shadow .24s, border-color .24s; }
 @media (hover: hover) { .ag-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-hover); border-color: #c8d4e4; } }
 .ag-card-media { display: grid; place-items: center; aspect-ratio: 16 / 10; overflow: hidden; background: linear-gradient(135deg, var(--navy), var(--navy-2)); color: var(--orange); }
-.ag-card-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ag-card-media img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ag-card-media .icon { width: 48px; height: 48px; }
 .ag-card-body { display: flex; flex: 1; flex-direction: column; gap: 6px; padding: 18px 20px 20px; }
 .ag-card h2 { margin: 0; font-family: var(--font-head); font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; }
@@ -47,13 +53,30 @@ body.ag-lock { overflow: hidden; }
 .ag-top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 28px; align-items: start; }
 .ag-top--solo { grid-template-columns: minmax(0, 1fr); max-width: 780px; }
 .ag-cover { margin: 0; overflow: hidden; border-radius: var(--radius); background: #e8edf4; box-shadow: var(--shadow); }
-.ag-cover img { display: block; width: 100%; max-height: 420px; object-fit: cover; }
-.ag-about { display: grid; gap: 18px; min-width: 0; }
+/* афіша/обкладинка показується повністю, без обрізання: природні пропорції, а дуже високе фото вміщується в екран */
+.ag-cover img { display: block; width: 100%; height: auto; max-height: min(82vh, 780px); object-fit: contain; }
+.ag-about { display: grid; gap: 16px; min-width: 0; }
 .ag-about .long-text { margin: 0; }
+.ag-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ag-fact { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid #e4eaf2; border-radius: 999px; background: #f5f7fb; color: #40516a; font-size: 14px; font-weight: 600; line-height: 1.3; }
+.ag-fact .icon { flex: none; color: var(--orange-ink); }
+.ag-credits { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.ag-cta { display: flex; flex-wrap: wrap; gap: 10px; }
+.ag-cta .btn { min-height: 52px; justify-content: center; }
+.ag-cta .btn--main { flex: 1 1 240px; }
+.ag-cta .btn .icon { flex: none; }
+.ag-msg { min-height: 1.4em; margin: -6px 0 0; font-size: 14px; color: var(--muted); }
+.ag-progress { display: grid; gap: 6px; }
+.ag-progress[hidden] { display: none; }
+.ag-progress-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--muted); }
+.ag-meter { height: 6px; overflow: hidden; border-radius: 6px; background: var(--line); }
+.ag-meter span { display: block; width: 0; height: 100%; background: var(--orange); transition: width .3s; }
+.linklike { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--navy); font: inherit; font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.linklike:hover { color: var(--orange-ink); }
 
 .block-title { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--navy); }
 
-.jump { margin: 30px 0 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
+.jump { margin: 28px 0 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); }
 .jump label { display: block; margin-bottom: 8px; font-weight: 700; }
 .jump-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .jump-row input { flex: 1 1 160px; min-width: 0; min-height: 48px; padding: 10px 14px; border: 1.5px solid #cfd8e5; border-radius: 12px; background: #fff; color: var(--text); }
@@ -62,23 +85,53 @@ body.ag-lock { overflow: hidden; }
 .jump-msg { margin: 8px 0 0; min-height: 1.4em; font-size: 14px; color: var(--muted); }
 .jump-msg.error { color: #b42318; font-weight: 600; }
 
-.hall { margin-top: 40px; }
-.hall-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 2px solid var(--orange); }
-.hall-index { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--orange-ink); }
-.hall h2 { margin: 0; font-family: var(--font-head); font-size: clamp(24px, 3vw, 30px); line-height: 1.25; overflow-wrap: anywhere; }
-.hall-body { display: grid; gap: 16px; max-width: 780px; }
-.hall-photo { margin: 0; overflow: hidden; border-radius: 16px; background: #e8edf4; }
-.hall-photo img { display: block; width: 100%; max-height: 380px; object-fit: cover; }
-.hall-body .long-text { margin: 0; }
-.exlist { display: grid; gap: 8px; max-width: 780px; margin: 18px 0 0; padding: 0; list-style: none; }
-.ex { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 8px 14px 8px 8px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--text); text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
-.ex:hover { border-color: #b9c8dc; background: #f8fafd; }
-.ex-num { display: grid; flex: none; place-items: center; min-width: 44px; height: 44px; padding: 0 8px; border-radius: 11px; background: var(--navy); color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
-.ex-num--dot { background: var(--bg); color: var(--navy); }
-.ex-thumb { flex: none; width: 56px; height: 44px; overflow: hidden; border-radius: 9px; background: #e8edf4; }
-.ex-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.ex-title { flex: 1 1 auto; min-width: 0; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
-.ex > .icon { flex: none; color: var(--orange-ink); }
+/* Зміст: стрибок до тематичного блоку */
+.toc { margin: 28px 0 0; }
+.toc-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.toc-btn { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 44px; padding: 8px 14px; border: 1px solid #c4cfdd; border-radius: 999px; background: #fff; color: var(--navy); font: inherit; font-size: 14px; font-weight: 600; line-height: 1.3; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.toc-btn:hover { background: #eaf0f8; }
+.toc-btn b { flex: none; color: var(--orange-ink); font-variant-numeric: tabular-nums; }
+
+/* ---------- Тематичні блоки ---------- */
+.blk { margin-top: 36px; }
+.blk-head { margin-bottom: 14px; padding-bottom: 8px; border-bottom: 2px solid var(--orange); }
+.blk-index { display: block; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--orange-ink); }
+.blk-title { margin: 2px 0 0; font-family: var(--font-head); font-size: clamp(22px, 3vw, 28px); line-height: 1.25; }
+.blk-toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.blk-toggle .icon { flex: none; width: 24px; height: 24px; color: var(--navy); transition: transform .2s; }
+.blk-toggle[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.blk-meta { margin: 0; font-size: 14px; color: var(--muted); }
+.blk-body { display: grid; gap: 16px; max-width: 780px; }
+.blk-body[hidden] { display: none; }
+.blk-photo { margin: 0; overflow: hidden; border-radius: 16px; background: #e8edf4; }
+.blk-photo img { display: block; width: 100%; height: auto; max-height: min(44vh, 340px); object-fit: contain; }
+.blk-body .long-text { margin: 0; }
+
+.frlist { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fr-row { display: flex; align-items: stretch; gap: 8px; }
+.fr { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; min-height: 64px; padding: 8px 10px 8px 8px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--text); text-align: left; cursor: pointer; transition: border-color .15s, background .15s; }
+.fr:hover { border-color: #b9c8dc; background: #f8fafd; }
+.fr.is-current { border-color: var(--orange); background: var(--orange-soft); }
+.fr-num { display: grid; flex: none; place-items: center; min-width: 44px; height: 44px; padding: 0 8px; border-radius: 11px; background: var(--navy); color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fr-num--seq { background: var(--bg); color: var(--navy); }
+.fr.is-current .fr-num { background: var(--orange); color: var(--navy); }
+.fr-thumb { flex: none; width: 56px; height: 44px; overflow: hidden; border-radius: 9px; background: #e8edf4; }
+.fr-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fr-body { display: grid; flex: 1 1 auto; gap: 2px; min-width: 0; }
+.fr-title { font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+.fr-sub { font-size: 13px; color: var(--muted); }
+.fr-state { display: grid; flex: none; place-items: center; width: 32px; height: 32px; color: var(--orange-ink); }
+.fr-state .icon { width: 22px; height: 22px; }
+.fr.is-done .fr-state { color: #1f7a3d; }
+.fr-more { display: grid; flex: none; place-items: center; width: 48px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--navy); cursor: pointer; }
+.fr-more:hover { background: #eaf0f8; }
+
+/* «Зараз грає»: три смужки */
+.eq { display: inline-flex; align-items: flex-end; gap: 2px; width: 18px; height: 16px; }
+.eq i { flex: 1; height: 35%; background: currentColor; border-radius: 1px; animation: eq 1s ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay: -.45s; }
+.eq i:nth-child(3) { animation-delay: -.8s; }
+@keyframes eq { 0%, 100% { height: 30%; } 50% { height: 100%; } }
 
 /* ---------- Програвач ---------- */
 .player { padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: #fff; box-shadow: var(--shadow); }
@@ -109,10 +162,27 @@ body.ag-lock { overflow: hidden; }
 .embed--soundcloud iframe { height: 166px; }
 .embed-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--navy); }
 
-.auto { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 10px; font-size: 15px; cursor: pointer; }
+.auto { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; cursor: pointer; }
 .auto input { flex: none; width: 22px; height: 22px; accent-color: var(--navy); }
 
-/* ---------- Вікно експоната ---------- */
+/* ---------- Міні-плеєр унизу екрана ---------- */
+.dock { position: fixed; right: 0; bottom: 0; left: 0; z-index: 60; background: var(--navy); color: #fff; box-shadow: 0 -8px 30px rgba(5, 11, 21, .35); padding-bottom: env(safe-area-inset-bottom); }
+.dock[hidden] { display: none; }
+.dock-bar { height: 4px; background: rgba(255, 255, 255, .2); }
+.dock-bar span { display: block; width: 0; height: 100%; background: var(--orange); }
+.dock-main { display: flex; align-items: center; gap: 6px; padding: 8px 0; }
+.dock-play { display: grid; flex: none; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: var(--orange); color: var(--navy); cursor: pointer; }
+.dock-play:hover { background: var(--orange-hover); }
+.dock-play .icon { width: 24px; height: 24px; }
+.dock-info { display: grid; flex: 1 1 auto; gap: 1px; min-width: 0; min-height: 52px; padding: 4px 8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; align-content: center; }
+.dock-info:hover { background: rgba(255, 255, 255, .08); }
+.dock-title { overflow: hidden; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.dock-sub { overflow: hidden; font-size: 13px; color: #cbd5e1; font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.dock-step { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .1); color: #fff; cursor: pointer; }
+.dock-step:hover:not(:disabled) { background: rgba(255, 255, 255, .22); }
+.dock-step:disabled { opacity: .35; cursor: default; }
+
+/* ---------- Вікно фрагмента ---------- */
 .sheet { padding: 0; border: 0; background: #fff; color: var(--text); overflow: hidden; }
 .sheet[open] { display: flex; flex-direction: column; }
 .sheet::backdrop { background: rgba(5, 11, 21, .62); }
@@ -128,25 +198,46 @@ body.ag-lock { overflow: hidden; }
 .sheet-close:hover { background: #eaf0f8; }
 .sheet-body { flex: 1 1 auto; min-height: 0; padding: 18px 18px 26px; overflow-y: auto; overscroll-behavior: contain; }
 .sheet-photo { margin: 0 0 16px; overflow: hidden; border-radius: 14px; background: #e8edf4; }
-.sheet-photo img { display: block; width: 100%; max-height: min(36vh, 300px); object-fit: cover; }
+.sheet-photo img { display: block; width: 100%; height: auto; max-height: min(52vh, 460px); object-fit: contain; }
 .sheet-title { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 16px; }
 .sheet-num { display: grid; flex: none; place-items: center; min-width: 44px; height: 44px; padding: 0 10px; border-radius: 11px; background: var(--navy); color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
 .sheet-title h2 { margin: 0; padding-top: 2px; font-family: var(--font-head); font-size: clamp(22px, 5vw, 28px); line-height: 1.25; overflow-wrap: anywhere; }
-.sheet-text { margin: 20px 0 0; }
+.sheet-audio { display: grid; gap: 4px; }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 0; }
+.sheet-actions .btn { min-height: 44px; padding: 8px 14px; font-size: 14px; }
+.sheet-msg { min-height: 1.4em; margin: 6px 0 0; font-size: 14px; color: var(--muted); }
+.text-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 10px; padding: 0 4px; border: 0; background: none; color: var(--navy); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.text-toggle:hover { color: var(--orange-ink); }
+.sheet-text { margin: 12px 0 0; }
+.sheet-text[hidden] { display: none; }
 .sheet-nav { display: grid; flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
 .sheet-nav .btn { min-width: 0; padding-inline: 10px; gap: 6px; }
 .sheet-nav .btn:disabled { opacity: .45; cursor: default; }
 
 @media (max-width: 800px) {
-  .ag-top { grid-template-columns: minmax(0, 1fr); }
+  .ag-top { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  /* на телефоні головна дія — «Слухати з початку / Продовжити» — має бути на першому екрані, а не під великою обкладинкою */
+  .ag-top:not(.ag-top--solo) .ag-about { display: contents; }
+  .ag-top:not(.ag-top--solo) .ag-facts { order: 1; }
+  .ag-top:not(.ag-top--solo) .ag-cta { order: 2; }
+  .ag-top:not(.ag-top--solo) .ag-msg { order: 3; margin: -6px 0 0; }
+  .ag-top:not(.ag-top--solo) .auto { order: 4; }
+  .ag-top:not(.ag-top--solo) .ag-progress { order: 5; }
+  .ag-top:not(.ag-top--solo) .ag-cover { order: 6; margin-top: 6px; }
+  .ag-top:not(.ag-top--solo) .long-text { order: 7; }
+  .ag-top:not(.ag-top--solo) .ag-credits { order: 8; }
+  .ag-top:not(.ag-top--solo) .ag-intro { order: 9; }
 }
 @media (max-width: 600px) {
   main { padding: 20px 0 48px; }
   .player { padding: 12px; }
   .pl-play { width: 56px; height: 56px; }
+  .dock-main { gap: 4px; }
+  .dock-play { width: 48px; height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ag-card, .ex, .pl-play { transition: none; }
+  .ag-card, .fr, .pl-play, .ag-meter span, .blk-toggle .icon { transition: none; }
+  .eq i { animation: none; height: 70%; }
 }
 </style>
 </head>
@@ -172,7 +263,7 @@ body.ag-lock { overflow: hidden; }
   <div class="container">
     <p class="eyebrow">Аудіогід</p>
     <h1 id="ag-title">Аудіогід</h1>
-    <p class="intro" id="ag-intro">Слухайте розповіді про експонати просто на своєму телефоні.</p>
+    <p class="intro" id="ag-intro">Слухайте розповіді екскурсії просто на своєму телефоні.</p>
   </div>
 </section>
 
@@ -195,6 +286,21 @@ body.ag-lock { overflow: hidden; }
   </div>
 </dialog>
 
+<!-- Міні-плеєр: з’являється, коли обрано фрагмент із власним аудіофайлом, і не зупиняється, поки гортаєте сторінку -->
+<div id="dock" class="dock" role="region" aria-label="Програвач аудіогіда" hidden>
+  <div class="dock-bar" aria-hidden="true"><span id="dock-fill"></span></div>
+  <div class="container dock-main">
+    <button class="dock-play" id="dock-play" type="button" aria-label="Слухати"></button>
+    <button class="dock-info" id="dock-open" type="button" aria-label="Відкрити повний програвач і текст">
+      <span class="dock-title" id="dock-title"></span>
+      <span class="dock-sub" id="dock-sub"></span>
+    </button>
+    <button class="dock-step" id="dock-prev" type="button" aria-label="Попередній фрагмент з аудіо"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-left"/></svg></button>
+    <button class="dock-step" id="dock-next" type="button" aria-label="Наступний фрагмент з аудіо"><svg class="icon" aria-hidden="true"><use href="icons.svg#i-chevron-right"/></svg></button>
+  </div>
+</div>
+<p class="sr-only" id="ag-live" role="status" aria-live="polite"></p>
+
 <footer class="footer">
   <div class="container footer-row">
     <div>© <span id="year"></span> Звягель Туристичний</div>
@@ -214,7 +320,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const text = value => String(value === undefined || value === null ? "" : value).trim();
   const root = $("ag-root");
-  const sheet = $("sheet");
   const params = new URLSearchParams(location.search);
   const guideId = text(params.get("id"));
 
@@ -269,65 +374,6 @@ document.addEventListener("DOMContentLoaded", () => {
     return null;
   }
 
-  /* ================= Дані гіда ================= */
-
-  const obj = value => (value && typeof value === "object" && !Array.isArray(value) ? value : {});
-
-  /* Те, що прийшло з бази, зводимо до надійної структури: зайве відкидаємо, посилання перевіряємо */
-  function normalize(id, raw) {
-    const data = obj(raw);
-    const byId = new Map();
-    const flat = [];
-    const halls = (Array.isArray(data.halls) ? data.halls : []).map((item, hallIndex) => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return null;       // сміття в масиві пропускаємо
-      const hall = obj(item);
-      const exhibits = [];
-      (Array.isArray(hall.exhibits) ? hall.exhibits : []).forEach(entry => {
-        const source = obj(entry);
-        const title = text(source.title);
-        if (!title) return;
-        const exId = text(source.id) || "x" + flat.length;
-        if (byId.has(exId)) return;
-        const exhibit = {
-          id: exId, number: text(source.number), title,
-          text: text(source.text), image: ZV.safeHttps(source.image),
-          audio: parseAudio(source.audio), hallIndex, hallTitle: "", index: flat.length
-        };
-        byId.set(exId, exhibit);
-        exhibits.push(exhibit);
-        flat.push(exhibit);
-      });
-      const title = text(hall.title) || "Зал " + (hallIndex + 1);
-      exhibits.forEach(exhibit => { exhibit.hallTitle = title; });
-      const result = { id: text(hall.id) || "h" + hallIndex, title, description: text(hall.description), image: ZV.safeHttps(hall.image), audio: parseAudio(hall.audio), exhibits };
-      const empty = !text(hall.title) && !result.description && !result.image && !result.audio && !exhibits.length;
-      return empty ? null : result;
-    }).filter(Boolean);
-    return {
-      id, title: text(data.title) || "Аудіогід", subtitle: text(data.subtitle), description: text(data.description),
-      image: ZV.safeHttps(data.image), audio: parseAudio(data.audio), order: Number.isFinite(Number(data.order)) && data.order !== "" && data.order !== null ? Number(data.order) : 1e9,
-      halls, flat, byId
-    };
-  }
-
-  const exhibitsWord = count => {
-    const tail = count % 100 > 10 && count % 100 < 20 ? 5 : count % 10;
-    return count + (tail === 1 ? " експонат" : tail >= 2 && tail <= 4 ? " експонати" : " експонатів");
-  };
-  const hallsWord = count => {
-    const tail = count % 100 > 10 && count % 100 < 20 ? 5 : count % 10;
-    return count + (tail === 1 ? " зал" : tail >= 2 && tail <= 4 ? " зали" : " залів");
-  };
-
-  const clock = seconds => {
-    if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-    const whole = Math.floor(seconds);
-    const hours = Math.floor(whole / 3600);
-    const minutes = Math.floor((whole % 3600) / 60);
-    const rest = String(whole % 60).padStart(2, "0");
-    return hours ? hours + ":" + String(minutes).padStart(2, "0") + ":" + rest : minutes + ":" + rest;
-  };
-
   /* ================= Програвач ================= */
 
   /* Один спільний <audio> на всю сторінку: після першого натискання браузер дозволяє йому грати далі
@@ -338,8 +384,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let rate = 1;
   const RATES = [1, 1.25, 1.5, 2, 0.75];
 
-  ["timeupdate", "durationchange", "loadedmetadata", "play", "playing", "pause", "ended", "waiting", "error", "ratechange"]
-    .forEach(type => media.addEventListener(type, () => { if (owner) owner.onMedia(type); }));
+  ["timeupdate", "durationchange", "loadedmetadata", "play", "playing", "pause", "ended", "waiting", "error", "ratechange", "emptied"]
+    .forEach(type => media.addEventListener(type, () => { if (owner) owner.onMedia(type); onPageMedia(type); }));
 
   function stopAudio() {
     media.pause();
@@ -410,6 +456,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let playing = false;
     let shownSecond = -1;
+    let pendingSeek = 0;
 
     function paint() {
       play.replaceChildren(icon(playing ? "pause" : "play"));
@@ -451,6 +498,8 @@ document.addEventListener("DOMContentLoaded", () => {
       if (owner !== ctl) {
         owner = ctl;
         shownSecond = -1;
+        pendingSeek = ctl.seekOnLoad || 0;
+        ctl.seekOnLoad = 0;
         media.defaultPlaybackRate = rate;
         media.src = info.src;
         media.playbackRate = rate;
@@ -475,10 +524,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const ctl = {
       root: box,
+      seekOnLoad: 0,
       play: start,
       release() {
         playing = false;
         shownSecond = -1;
+        pendingSeek = 0;
         seek.max = "0";
         seek.value = "0";
         current.textContent = "0:00";
@@ -492,6 +543,8 @@ document.addEventListener("DOMContentLoaded", () => {
           if (Number.isFinite(media.duration) && media.duration > 0) {
             seek.max = String(Math.floor(media.duration));
             total.textContent = clock(media.duration);
+            if (pendingSeek > 0 && pendingSeek < media.duration - 1) media.currentTime = pendingSeek;
+            pendingSeek = 0;
           }
           paint();
           return;
@@ -584,6 +637,89 @@ document.addEventListener("DOMContentLoaded", () => {
 
   /* ================= Допоміжні для сторінки ================= */
 
+  const obj = value => (value && typeof value === "object" && !Array.isArray(value) ? value : {});
+  const isFile = item => !!(item && item.audio && item.audio.provider === "file");
+  const filled = name => { const node = icon(name); node.classList.add("icon--fill"); return node; };
+  const isMobile = () => window.matchMedia("(max-width: 700px)").matches;
+  const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function safeLink(value) {
+    try {
+      const url = new URL(text(value));
+      return url.protocol === "https:" && !url.username && !url.password ? url.href : "";
+    } catch { return ""; }
+  }
+
+  const plural = (count, one, few, many) => {
+    const tail = count % 100 > 10 && count % 100 < 20 ? 5 : count % 10;
+    return count + " " + (tail === 1 ? one : tail >= 2 && tail <= 4 ? few : many);
+  };
+  const fragmentsWord = count => plural(count, "фрагмент", "фрагменти", "фрагментів");
+  const blocksWord = count => plural(count, "блок", "блоки", "блоків");
+
+  /* Що прийшло з бази, зводимо до надійної структури: зайве відкидаємо, посилання перевіряємо.
+     Ключі в базі лишилися «halls» (тематичні блоки) і «exhibits» (фрагменти) — так працюють і гіди, збережені раніше. */
+  function normalize(id, raw) {
+    const data = obj(raw);
+    const byId = new Map();
+    const flat = [];
+    const blocks = [];
+    (Array.isArray(data.halls) ? data.halls : []).forEach(entry => {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) return;          // сміття в масиві пропускаємо
+      const block = obj(entry);
+      const blockIndex = blocks.length;
+      const items = [];
+      (Array.isArray(block.exhibits) ? block.exhibits : []).forEach(piece => {
+        const source = obj(piece);
+        const title = text(source.title);
+        if (!title) return;
+        const itemId = text(source.id) || "x" + flat.length;
+        if (byId.has(itemId)) return;
+        const item = {
+          id: itemId, number: text(source.number), title, text: text(source.text), image: ZV.safeHttps(source.image),
+          audio: parseAudio(source.audio), map: safeLink(source.map), blockIndex, blockTitle: "", index: flat.length, ctl: null, row: null
+        };
+        byId.set(itemId, item);
+        items.push(item);
+        flat.push(item);
+      });
+      const title = text(block.title) || "Блок " + (blockIndex + 1);
+      const result = { id: text(block.id) || "h" + blockIndex, title, description: text(block.description), image: ZV.safeHttps(block.image), audio: parseAudio(block.audio), items };
+      const empty = !text(block.title) && !result.description && !result.image && !result.audio && !items.length;
+      if (empty) return;
+      items.forEach(item => { item.blockTitle = title; });
+      blocks.push(result);
+    });
+    // індекси блоків могли зсунутись, якщо порожній блок відкинули посередині
+    blocks.forEach((block, index) => block.items.forEach(item => { item.blockIndex = index; }));
+    return {
+      id, title: text(data.title) || "Аудіогід", subtitle: text(data.subtitle), description: text(data.description),
+      duration: text(data.duration), credits: text(data.credits),
+      image: ZV.safeHttps(data.image), audio: parseAudio(data.audio),
+      order: Number.isFinite(Number(data.order)) && data.order !== "" && data.order !== null ? Number(data.order) : 1e9,
+      blocks, flat, byId
+    };
+  }
+
+  const clock = seconds => {
+    if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+    const whole = Math.floor(seconds);
+    const hours = Math.floor(whole / 3600);
+    const minutes = Math.floor((whole % 3600) / 60);
+    const rest = String(whole % 60).padStart(2, "0");
+    return hours ? hours + ":" + String(minutes).padStart(2, "0") + ":" + rest : minutes + ":" + rest;
+  };
+
+  /* Налаштування й прогрес зберігаються лише в цьому браузері */
+  const readStore = (key, fallback) => { try { const raw = localStorage.getItem(key); return raw === null ? fallback : JSON.parse(raw); } catch { return fallback; } };
+  const writeStore = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* сховище браузера недоступне — не страшно */ } };
+
+  const live = $("ag-live");
+  function announce(message) {
+    live.textContent = "";
+    setTimeout(() => { live.textContent = message; }, 30);
+  }
+
   function setRobots(value) {
     const tag = document.querySelector('meta[name="robots"]');
     if (tag) tag.content = value;
@@ -607,12 +743,45 @@ document.addEventListener("DOMContentLoaded", () => {
     return frame;
   }
 
+  /* Поділитися: меню «Поділитися» телефона або копіювання посилання */
+  function legacyCopy(value) {
+    const area = document.createElement("textarea");
+    area.value = value;
+    area.setAttribute("readonly", "");
+    area.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+    document.body.appendChild(area);
+    area.select();
+    let done = false;
+    try { done = document.execCommand("copy"); } catch { done = false; }
+    area.remove();
+    return done;
+  }
+
+  async function shareLink(url, title, message, out) {
+    const absolute = new URL(url, location.href).href;
+    const say = value => { out.textContent = value; };
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, text: message || title, url: absolute });
+        return;
+      } catch (error) {
+        if (error && error.name === "AbortError") return;           // людина закрила меню — це не помилка
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(absolute);
+      say("Посилання скопійовано.");
+    } catch {
+      say(legacyCopy(absolute) ? "Посилання скопійовано." : "Не вдалося скопіювати. Скопіюйте адресу з рядка браузера.");
+    }
+  }
+
   /* ================= Список гідів ================= */
 
   function renderList(guides) {
-    ZV.setMeta({ title: "Аудіогід — Звягель Туристичний", description: "Аудіогід залами музею: слухайте розповіді про експонати просто на своєму телефоні.", path: "audioguide.html" });
+    ZV.setMeta({ title: "Аудіогід — Звягель Туристичний", description: "Аудіогід: слухайте розповіді екскурсії просто на своєму телефоні. Звягель Туристичний.", path: "audioguide.html" });
     $("ag-title").textContent = "Аудіогід";
-    $("ag-intro").textContent = "Оберіть екскурсію й слухайте розповіді про експонати просто на своєму телефоні.";
+    $("ag-intro").textContent = "Оберіть екскурсію й слухайте розповіді просто на своєму телефоні.";
 
     const grid = el("div", "ag-grid");
     guides.forEach(guide => {
@@ -633,7 +802,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const body = el("div", "ag-card-body");
       body.appendChild(el("h2", "", guide.title));
       if (guide.subtitle) body.appendChild(el("p", "", guide.subtitle));
-      body.appendChild(el("span", "ag-meta", hallsWord(guide.halls.length) + " · " + exhibitsWord(guide.flat.length)));
+      const facts = [];
+      if (guide.blocks.length > 1) facts.push(blocksWord(guide.blocks.length));
+      facts.push(fragmentsWord(guide.flat.length));
+      if (guide.duration) facts.push(guide.duration);
+      body.appendChild(el("span", "ag-meta", facts.join(" · ")));
       card.append(cover, body);
       grid.appendChild(card);
     });
@@ -644,10 +817,13 @@ document.addEventListener("DOMContentLoaded", () => {
   /* ================= Сторінка гіда ================= */
 
   let guide = null;
-  let autoNext = false;
+  let current = null;                      // обраний фрагмент: його показують міні-плеєр і вікно
+  let autoNext = readStore("zv.ag.auto", true) !== false;
+  let progress = { done: new Set(), last: "", pos: 0 };
+  let lastSaved = 0;
   let sheetPushed = false;
   let skipHistoryOnClose = false;
-  let current = null;
+  const ui = { top: null, blocks: [], toc: null };
 
   const itemUrl = itemId => {
     const url = new URL(location.href);
@@ -657,123 +833,531 @@ document.addEventListener("DOMContentLoaded", () => {
     if (itemId) url.searchParams.set("item", itemId);
     return url.pathname + url.search;
   };
+  /* Адреса завжди веде на поточний фрагмент. Позначку «тут було вікно» лишаємо лише, поки вікно відкрите:
+     інакше «Назад» знову відкрило б закрите вікно. */
+  const syncUrl = () => {
+    if (!guide) return;
+    const stale = !sheet.open && history.state && history.state.agSheet;
+    history.replaceState(stale ? null : history.state, "", itemUrl(current ? current.id : ""));
+  };
 
   const normalizeNumber = value => {
     const clean = text(value).toLocaleLowerCase("uk").replace(/^[№#\s]+/, "").replace(/\s+/g, "");
     return /^\d+$/.test(clean) ? String(Number(clean)) : clean;
   };
 
-  function findExhibit(query) {
+  function findItem(query) {
     const raw = text(query);
     if (!raw) return null;
     if (guide.byId.has(raw)) return guide.byId.get(raw);
     const wanted = normalizeNumber(raw);
-    return guide.flat.find(exhibit => exhibit.number && normalizeNumber(exhibit.number) === wanted) || null;
+    return guide.flat.find(item => item.number && normalizeNumber(item.number) === wanted) || null;
   }
 
-  function exhibitButton(exhibit) {
-    const item = el("li");
-    const button = el("button", "ex");
+  const labelOf = item => (item.number ? item.number + ". " : "") + item.title;
+  const neighbour = (item, step) => (item ? guide.flat[item.index + step] || null : null);
+  function neighbourPlayable(item, step) {
+    if (!item) return null;
+    for (let i = item.index + step; i >= 0 && i < guide.flat.length; i += step) {
+      if (isFile(guide.flat[i])) return guide.flat[i];
+    }
+    return null;
+  }
+  const allDone = () => guide.flat.length > 0 && guide.flat.filter(isFile).every(item => progress.done.has(item.id)) && progress.done.size > 0;
+  const playingItem = () => !!(current && current.ctl && owner === current.ctl && !media.paused && !media.ended && !media.error);
+
+  /* ----- прогрес ----- */
+
+  const progressKey = () => "zv.ag.p." + guide.id;
+  function loadProgress() {
+    const saved = obj(readStore(progressKey(), {}));
+    const done = new Set((Array.isArray(saved.d) ? saved.d : []).filter(id => typeof id === "string" && guide.byId.has(id)));
+    const last = typeof saved.l === "string" && guide.byId.has(saved.l) && isFile(guide.byId.get(saved.l)) ? saved.l : "";
+    progress = { done, last, pos: Number.isFinite(saved.p) && saved.p > 0 ? saved.p : 0 };
+  }
+  const saveProgress = () => writeStore(progressKey(), { d: [...progress.done], l: progress.last, p: Math.round(progress.pos) });
+
+  function markDone(item) {
+    if (progress.done.has(item.id)) return;
+    progress.done.add(item.id);
+    saveProgress();
+    paintRows();
+    paintTop();
+  }
+
+  function resetProgress() {
+    progress = { done: new Set(), last: "", pos: 0 };
+    saveProgress();
+    paintRows();
+    paintTop();
+    announce("Прогрес прослуховування скинуто.");
+  }
+
+  /* ----- автоперехід ----- */
+
+  function setAuto(value) {
+    autoNext = !!value;
+    writeStore("zv.ag.auto", autoNext);
+    document.querySelectorAll(".js-auto").forEach(box => { box.checked = autoNext; });
+  }
+
+  function autoSwitch() {
+    const label = el("label", "auto");
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.className = "js-auto";
+    box.checked = autoNext;
+    box.addEventListener("change", () => setAuto(box.checked));
+    label.append(box, document.createTextNode("Після фрагмента одразу вмикати наступний"));
+    return label;
+  }
+
+  /* ----- керування відтворенням ----- */
+
+  function ctlFor(item) {
+    if (!isFile(item)) return null;
+    if (!item.ctl) {
+      item.ctl = createFilePlayer(item.audio, {
+        title: labelOf(item), album: item.blockTitle, image: item.image || guide.image,
+        onEnded: () => finished(item),
+        onPrev: () => step(-1),
+        onNext: () => step(1)
+      });
+    }
+    return item.ctl;
+  }
+
+  function step(delta) {
+    const target = neighbourPlayable(current, delta);
+    if (target) selectItem(target, { play: true, follow: true });
+  }
+
+  function finished(item) {
+    markDone(item);
+    const next = neighbourPlayable(item, 1);
+    progress.last = next ? next.id : "";
+    progress.pos = 0;
+    lastSaved = 0;
+    saveProgress();
+    if (autoNext && next) {
+      selectItem(next, { play: true, follow: true });
+    } else {
+      paintTop();
+      paintRows();
+      announce(next ? "Фрагмент завершено." : allDone() ? "Екскурсію завершено. Дякуємо, що слухали!" : "Це був останній фрагмент.");
+    }
+  }
+
+  function resumeTarget() {
+    const item = progress.last ? guide.byId.get(progress.last) : null;
+    return item && isFile(item) && !allDone() ? item : null;
+  }
+
+  function startTour() {
+    const resume = resumeTarget();
+    if (resume) { selectItem(resume, { play: true, follow: true, resumeAt: progress.pos }); return; }
+    const first = guide.flat.find(isFile) || guide.flat[0];
+    if (first) selectItem(first, { play: true, follow: true });
+  }
+
+  /* options: play — одразу вмикати; sheet — відкрити повне вікно; history — "push" | "replace" | "none";
+     follow — прокрутити список до рядка; resumeAt — з якої секунди почати */
+  function selectItem(item, options = {}) {
+    if (!item) return false;
+    const file = isFile(item);
+    current = item;
+    expandBlock(item.blockIndex);
+
+    if (file) {
+      const ctl = ctlFor(item);
+      if (options.play) {
+        if (options.resumeAt > 0) ctl.seekOnLoad = options.resumeAt;
+        progress.last = item.id;
+        progress.pos = options.resumeAt > 0 ? options.resumeAt : 0;
+        lastSaved = progress.pos;
+        saveProgress();
+        ctl.play();
+      } else if (owner && owner !== ctl) {
+        stopAudio();                                   // відкрили інший фрагмент без запуску — попередній не має грати «за кадром»
+      }
+    } else {
+      stopAudio();
+    }
+
+    syncUrl();
+    if (options.sheet || !file) openSheet(item, options.history || "push");
+    else if (sheet.open) renderSheet(item);
+
+    paintRows();
+    paintDock(true);
+    paintTop();
+    if (options.follow && !sheet.open) scrollToItem(item);
+    announce((playingItem() ? "Зараз грає: " : "Обрано: ") + labelOf(item));
+    return true;
+  }
+
+  /* ----- блоки: розгортання й прокрутка ----- */
+
+  function setExpanded(index, expanded) {
+    const entry = ui.blocks[index];
+    if (!entry) return;
+    entry.toggle.setAttribute("aria-expanded", String(expanded));
+    entry.body.hidden = !expanded;
+  }
+  const expandBlock = index => setExpanded(index, true);
+
+  function scrollToItem(item) {
+    if (!item.row) return;
+    const box = item.row.getBoundingClientRect();
+    const dockHeight = dock.hidden ? 0 : dock.offsetHeight;
+    if (box.top >= 8 && box.bottom <= window.innerHeight - dockHeight - 8) return;       // і так видно
+    item.row.scrollIntoView({ block: "center", behavior: reducedMotion() ? "auto" : "smooth" });
+  }
+
+  /* ----- малювання станів ----- */
+
+  function rowState(item) {
+    if (item === current && playingItem()) return "playing";
+    if (progress.done.has(item.id)) return "done";
+    return "";
+  }
+
+  function paintRow(item) {
+    const row = item.row;
+    if (!row) return;
+    const state = rowState(item);
+    row.classList.toggle("is-current", item === current);
+    row.classList.toggle("is-done", state === "done" || (state === "playing" && progress.done.has(item.id)));
+    if (item === current) row.setAttribute("aria-current", "true"); else row.removeAttribute("aria-current");
+    const slot = row.querySelector(".fr-state");
+    const kind = state === "playing" ? "playing" : progress.done.has(item.id) ? "done" : isFile(item) ? "play" : item.audio ? "volume" : "open";
+    if (slot.dataset.kind !== kind) {
+      slot.dataset.kind = kind;
+      if (kind === "playing") { const eq = el("span", "eq"); eq.append(el("i"), el("i"), el("i")); slot.replaceChildren(eq); }
+      else slot.replaceChildren(kind === "play" ? filled("play") : icon(kind === "done" ? "check" : kind === "volume" ? "volume" : "chevron-right"));
+    }
+    const parts = [(item.number ? "Фрагмент " + item.number : "Фрагмент " + (item.index + 1)) + ": " + item.title];
+    parts.push(isFile(item) ? "Є аудіо" : item.audio ? "Є аудіо на " + item.audio.label : "Лише текст");
+    if (state === "playing") parts.push("Зараз грає");
+    if (progress.done.has(item.id)) parts.push("Прослухано");
+    row.setAttribute("aria-label", parts.join(". "));
+    const sub = row.querySelector(".fr-sub");
+    if (sub) sub.textContent = state === "playing" ? "Зараз грає" : progress.done.has(item.id) ? "Прослухано" : "";
+  }
+
+  function paintRows() {
+    if (!guide) return;
+    guide.flat.forEach(paintRow);
+    ui.blocks.forEach((entry, index) => {
+      const block = guide.blocks[index];
+      const listened = block.items.filter(item => progress.done.has(item.id)).length;
+      entry.meta.textContent = fragmentsWord(block.items.length) + (listened ? " · прослухано " + listened : "");
+    });
+  }
+
+  function paintTop() {
+    if (!ui.top || !guide) return;
+    const playable = guide.flat.filter(isFile);
+    const listened = playable.filter(item => progress.done.has(item.id)).length;
+    const resume = resumeTarget();
+    ui.top.startLabel.textContent = resume ? "Продовжити: " + resume.title : "Слухати з початку";
+    ui.top.start.setAttribute("aria-label", resume ? "Продовжити з фрагмента: " + resume.title : "Слухати екскурсію з початку");
+    ui.top.progress.hidden = !listened;
+    ui.top.progressText.textContent = allDone() ? "Ви прослухали всю екскурсію" : "Прослухано " + listened + " з " + playable.length;
+    ui.top.fill.style.width = (playable.length ? listened / playable.length * 100 : 0) + "%";
+  }
+
+  /* ----- міні-плеєр ----- */
+
+  const dock = $("dock");
+  const dockPlay = $("dock-play");
+  const dockTitle = $("dock-title");
+  const dockSub = $("dock-sub");
+  const dockFill = $("dock-fill");
+  const dockPrev = $("dock-prev");
+  const dockNext = $("dock-next");
+  let dockSecond = -1;
+
+  function paintDock(force) {
+    const item = current;
+    const show = !!(guide && item && isFile(item));
+    if (dock.hidden === show) dock.hidden = !show;
+    document.body.classList.toggle("ag-has-dock", show);
+    if (!show) { dockSecond = -1; return; }
+    const mine = owner === item.ctl;
+    const playing = playingItem();
+    const second = mine ? Math.floor(media.currentTime || 0) : 0;
+    if (!force && second === dockSecond && dockPlay.dataset.state === (playing ? "1" : "0")) return;
+    dockSecond = second;
+    if (dockPlay.dataset.state !== (playing ? "1" : "0") || force) {
+      dockPlay.dataset.state = playing ? "1" : "0";
+      dockPlay.replaceChildren(filled(playing ? "pause" : "play"));
+      dockPlay.setAttribute("aria-label", (playing ? "Пауза: " : "Слухати: ") + labelOf(item));
+    }
+    dockTitle.textContent = labelOf(item);
+    const known = mine && Number.isFinite(media.duration) && media.duration > 0;
+    const parts = [item.blockTitle, (item.index + 1) + " з " + guide.flat.length];
+    if (known) parts.push(clock(second) + " / " + clock(media.duration));
+    dockSub.textContent = parts.join(" · ");
+    dockFill.style.width = (known ? Math.min(1, media.currentTime / media.duration) * 100 : 0).toFixed(1) + "%";
+    dockPrev.disabled = !neighbourPlayable(item, -1);
+    dockNext.disabled = !neighbourPlayable(item, 1);
+  }
+
+  /* Події <audio> для сторінки (поряд із програвачем, якому належить звук) */
+  function onPageMedia(type) {
+    if (!guide || !current) return;
+    if (type === "timeupdate") {
+      paintDock();
+      if (owner === current.ctl && isFinite(media.duration) && media.duration > 0) {
+        progress.pos = media.currentTime || 0;
+        if (media.currentTime / media.duration >= 0.92) markDone(current);
+        if (Math.abs(progress.pos - lastSaved) >= 5) { lastSaved = progress.pos; progress.last = current.id; saveProgress(); }
+      }
+      return;
+    }
+    paintDock(true);
+    if (["play", "playing", "pause", "ended", "emptied", "error"].includes(type)) paintRows();
+    if (type === "pause" && owner === current.ctl && !media.ended && Number.isFinite(media.duration) && media.duration > 0) {
+      progress.last = current.id;
+      progress.pos = media.currentTime || 0;
+      saveProgress();
+    }
+  }
+
+  dockPlay.addEventListener("click", () => {
+    if (!current) return;
+    const ctl = ctlFor(current);
+    if (!ctl) return;
+    if (owner === ctl && !media.ended) {
+      if (media.paused) media.play().catch(() => {}); else media.pause();
+    } else {
+      selectItem(current, { play: true });
+    }
+  });
+  dockPrev.addEventListener("click", () => step(-1));
+  dockNext.addEventListener("click", () => step(1));
+  $("dock-open").addEventListener("click", () => { if (current) selectItem(current, { sheet: true, history: "push" }); });
+  window.addEventListener("pagehide", () => {
+    if (guide && current && owner === current.ctl && !media.ended && media.currentTime > 0) { progress.last = current.id; progress.pos = media.currentTime; saveProgress(); }
+  });
+
+  /* ----- сторінка гіда ----- */
+
+  function fragmentRow(item) {
+    const li = el("li", "fr-row");
+    const button = el("button", "fr");
     button.type = "button";
-    button.dataset.exhibit = exhibit.id;
-    button.setAttribute("aria-label", (exhibit.number ? "Експонат " + exhibit.number + ": " : "Експонат: ") + exhibit.title + (exhibit.audio ? ". Є аудіо" : ""));
-    button.appendChild(el("span", "ex-num" + (exhibit.number ? "" : " ex-num--dot"), exhibit.number || "•"));
-    if (exhibit.image) {
-      const thumb = el("span", "ex-thumb");
+    button.dataset.fragment = item.id;
+    button.appendChild(el("span", "fr-num" + (item.number ? "" : " fr-num--seq"), item.number || String(item.index + 1)));
+    if (item.image) {
+      const thumb = el("span", "fr-thumb");
       const image = document.createElement("img");
       image.addEventListener("error", () => { if (!image.dataset.original) thumb.remove(); });
-      ZV.setLightSrc(image, exhibit.image, 160);
+      ZV.setLightSrc(image, item.image, 160);
       image.alt = "";
       image.loading = "lazy";
       image.referrerPolicy = "no-referrer";
       thumb.appendChild(image);
       button.appendChild(thumb);
     }
-    button.appendChild(el("span", "ex-title", exhibit.title));
-    if (exhibit.audio) button.appendChild(icon("volume"));
-    button.addEventListener("click", () => showExhibit(exhibit.id, { history: "push" }));
-    item.appendChild(button);
-    return item;
+    const body = el("span", "fr-body");
+    body.append(el("span", "fr-title", item.title), el("span", "fr-sub"));
+    button.appendChild(body);
+    button.appendChild(el("span", "fr-state"));
+    button.addEventListener("click", () => {
+      if (isFile(item) && current === item && item.ctl && owner === item.ctl && !media.ended) {          // повторне натискання — пауза/продовження
+        if (media.paused) media.play().catch(() => {}); else media.pause();
+        return;
+      }
+      selectItem(item, { play: isFile(item), history: "push" });
+    });
+    li.appendChild(button);
+    item.row = button;
+
+    if (isFile(item)) {                                      // є що показати окремо: фото, текст, мапа
+      const more = el("button", "fr-more");
+      more.type = "button";
+      more.setAttribute("aria-label", "Відкрити фрагмент із текстом: " + item.title);
+      more.title = "Текст і подробиці";
+      more.appendChild(icon("chevron-right"));
+      more.addEventListener("click", () => selectItem(item, { sheet: true, history: "push" }));
+      li.appendChild(more);
+    }
+    return li;
+  }
+
+  function buildTop() {
+    const hasAbout = guide.description || guide.audio || guide.duration || guide.credits || guide.flat.length;
+    const top = el("section", "ag-top" + (guide.image ? "" : " ag-top--solo"));
+    top.setAttribute("aria-label", "Про аудіогід");
+    if (guide.image) top.appendChild(photo(guide.image, "ag-cover", 900));
+    if (!hasAbout) return top;
+
+    const about = el("div", "ag-about");
+    const facts = el("ul", "ag-facts");
+    const fact = (name, value) => { const li = el("li", "ag-fact"); li.append(icon(name), document.createTextNode(value)); facts.appendChild(li); };
+    if (guide.duration) fact("clock", guide.duration);
+    if (guide.flat.length) fact("headphones", fragmentsWord(guide.flat.length));
+    if (guide.blocks.length > 1) fact("map", blocksWord(guide.blocks.length));
+    if (facts.children.length) about.appendChild(facts);
+
+    if (guide.description) about.appendChild(longText(guide.description));
+    if (guide.credits) about.appendChild(el("p", "ag-credits", guide.credits));
+
+    ui.top = null;
+    if (guide.flat.length) {
+      const cta = el("div", "ag-cta");
+      const start = el("button", "btn btn--main");
+      start.type = "button";
+      start.id = "ag-start";
+      const startLabel = el("span", "", "Слухати з початку");
+      start.append(filled("play"), startLabel);
+      start.addEventListener("click", startTour);
+      const shareOut = el("p", "ag-msg");
+      shareOut.setAttribute("role", "status");
+      const share = el("button", "btn btn--outline");
+      share.type = "button";
+      share.id = "ag-share";
+      share.append(icon("share"), document.createTextNode("Поділитися"));
+      share.addEventListener("click", () => shareLink(itemUrl(""), guide.title, guide.subtitle || "Аудіогід: " + guide.title, shareOut));
+      cta.append(start, share);
+      about.append(cta, shareOut);
+
+      about.appendChild(autoSwitch());
+
+      const progressBox = el("div", "ag-progress");
+      progressBox.hidden = true;
+      const row = el("div", "ag-progress-row");
+      const progressText = el("span", "", "");
+      const reset = el("button", "linklike", "Скинути");
+      reset.type = "button";
+      reset.setAttribute("aria-label", "Скинути прогрес прослуховування");
+      reset.addEventListener("click", resetProgress);
+      row.append(progressText, reset);
+      const meter = el("div", "ag-meter");
+      meter.setAttribute("aria-hidden", "true");
+      const fill = el("span");
+      meter.appendChild(fill);
+      progressBox.append(row, meter);
+      about.appendChild(progressBox);
+      ui.top = { start, startLabel, progress: progressBox, progressText, fill };
+    }
+
+    if (guide.audio) {
+      const intro = el("div", "ag-intro");
+      intro.appendChild(el("p", "block-title", "Вступ до екскурсії"));
+      intro.appendChild(audioBlock(guide.audio, { title: guide.title + " — вступ", album: guide.title, image: guide.image }).node);
+      about.appendChild(intro);
+    }
+    top.appendChild(about);
+    return top;
+  }
+
+  function buildToc() {
+    const nav = el("nav", "toc");
+    nav.setAttribute("aria-label", "Тематичні блоки");
+    nav.appendChild(el("p", "block-title", "Тематичні блоки"));
+    const list = el("ul", "toc-list");
+    guide.blocks.forEach((block, index) => {
+      const li = el("li");
+      const button = el("button", "toc-btn");
+      button.type = "button";
+      button.append(el("b", "", String(index + 1)), document.createTextNode(block.title));
+      button.addEventListener("click", () => {
+        setExpanded(index, true);
+        const target = ui.blocks[index].section;
+        target.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+        ui.blocks[index].toggle.focus({ preventScroll: true });
+      });
+      li.appendChild(button);
+      list.appendChild(li);
+    });
+    nav.appendChild(list);
+    return nav;
+  }
+
+  function buildBlock(block, index) {
+    const section = el("section", "blk");
+    section.dataset.block = String(index);
+    const headingId = "blk-" + index;
+    const bodyId = "blk-body-" + index;
+    section.setAttribute("aria-labelledby", headingId);
+
+    const head = el("div", "blk-head");
+    head.appendChild(el("span", "blk-index", "Блок " + (index + 1)));
+    const heading = el("h2", "blk-title");
+    heading.id = headingId;
+    const toggle = el("button", "blk-toggle");
+    toggle.type = "button";
+    toggle.setAttribute("aria-controls", bodyId);
+    toggle.append(el("span", "", block.title), icon("chevron"));
+    heading.appendChild(toggle);
+    const meta = el("p", "blk-meta", fragmentsWord(block.items.length));
+    head.append(heading, meta);
+    section.appendChild(head);
+
+    const body = el("div", "blk-body");
+    body.id = bodyId;
+    if (block.image) body.appendChild(photo(block.image, "blk-photo", 900));
+    if (block.description) body.appendChild(longText(block.description));
+    if (block.audio) {
+      const intro = el("div");
+      intro.appendChild(el("p", "block-title", "Про цей блок"));
+      intro.appendChild(audioBlock(block.audio, { title: block.title, album: guide.title, image: block.image || guide.image }).node);
+      body.appendChild(intro);
+    }
+    if (block.items.length) {
+      const list = el("ul", "frlist");
+      list.setAttribute("aria-label", "Фрагменти блоку «" + block.title + "»");
+      block.items.forEach(item => list.appendChild(fragmentRow(item)));
+      body.appendChild(list);
+    }
+    section.appendChild(body);
+
+    ui.blocks[index] = { section, toggle, body, meta };
+    toggle.addEventListener("click", () => setExpanded(index, toggle.getAttribute("aria-expanded") !== "true"));
+    return section;
   }
 
   function renderGuide(data) {
     guide = data;
+    current = null;
+    ui.blocks = [];
+    loadProgress();
     $("ag-title").textContent = guide.title;
-    $("ag-intro").textContent = guide.subtitle || "Слухайте розповіді про експонати просто на своєму телефоні.";
+    $("ag-intro").textContent = guide.subtitle || "Слухайте розповіді екскурсії просто на своєму телефоні.";
     ZV.setMeta({
       title: guide.title + " — Аудіогід — Звягель Туристичний",
-      description: (guide.subtitle || guide.description || "Аудіогід залами музею.").slice(0, 200),
+      description: (guide.subtitle || guide.description || "Аудіогід екскурсії: слухайте розповіді просто на своєму телефоні.").slice(0, 200),
       path: "audioguide.html?id=" + encodeURIComponent(guide.id)
     });
 
     const page = el("div", "ag-page");
-    const hasAbout = guide.description || guide.audio;
-    if (guide.image || hasAbout) {
-      const top = el("section", "ag-top" + (guide.image ? "" : " ag-top--solo"));
-      top.setAttribute("aria-label", "Про аудіогід");
-      if (guide.image) top.appendChild(photo(guide.image, "ag-cover", 900));
-      if (hasAbout) {
-        const about = el("div", "ag-about");
-        if (guide.description) about.appendChild(longText(guide.description));
-        if (guide.audio) {
-          const intro = el("div");
-          intro.appendChild(el("p", "block-title", "Вступ до екскурсії"));
-          intro.appendChild(audioBlock(guide.audio, { title: guide.title + " — вступ", album: guide.title, image: guide.image }).node);
-          about.appendChild(intro);
-        }
-        top.appendChild(about);
-      }
-      page.appendChild(top);
+    const top = buildTop();
+    if (top.children.length) page.appendChild(top);
+
+    if (guide.flat.some(item => item.number)) page.appendChild(buildJump());
+    if (guide.blocks.length > 1) {
+      page.appendChild(buildToc());
     }
+    if (!guide.blocks.length) page.appendChild(el("div", "empty", "У цьому аудіогіді ще немає тематичних блоків."));
 
-    if (guide.flat.some(exhibit => exhibit.number)) page.appendChild(buildJump());
-
-    if (!guide.halls.length) {
-      page.appendChild(el("div", "empty", "У цьому аудіогіді ще немає залів."));
-    }
-
-    guide.halls.forEach((hall, index) => {
-      const section = el("section", "hall");
-      const headingId = "hall-" + index;
-      section.setAttribute("aria-labelledby", headingId);
-      const head = el("div", "hall-head");
-      head.appendChild(el("span", "hall-index", "Зал " + (index + 1)));
-      const title = el("h2", "", hall.title);
-      title.id = headingId;
-      head.appendChild(title);
-      section.appendChild(head);
-
-      if (hall.image || hall.description || hall.audio) {
-        const body = el("div", "hall-body");
-        if (hall.image) body.appendChild(photo(hall.image, "hall-photo", 900));
-        if (hall.description) body.appendChild(longText(hall.description));
-        if (hall.audio) {
-          const intro = el("div");
-          intro.appendChild(el("p", "block-title", "Про цей зал"));
-          intro.appendChild(audioBlock(hall.audio, { title: hall.title, album: guide.title, image: hall.image || guide.image }).node);
-          body.appendChild(intro);
-        }
-        section.appendChild(body);
-      }
-
-      if (hall.exhibits.length) {
-        const list = el("ul", "exlist");
-        list.setAttribute("aria-label", "Експонати залу «" + hall.title + "»");
-        hall.exhibits.forEach(exhibit => list.appendChild(exhibitButton(exhibit)));
-        section.appendChild(list);
-      }
-      page.appendChild(section);
-    });
+    const many = guide.flat.length > 24 && guide.blocks.length > 2;           // довгий гід: блоки спершу згорнуті
+    guide.blocks.forEach((block, index) => page.appendChild(buildBlock(block, index)));
+    guide.blocks.forEach((block, index) => setExpanded(index, !many || index === 0));
 
     root.removeAttribute("aria-busy");
     root.replaceChildren(page);
+    paintRows();
+    paintTop();
   }
 
   function buildJump() {
     const form = el("form", "jump");
     form.setAttribute("role", "search");
     form.noValidate = true;
-    const label = el("label", "", "Знайти експонат за номером");
+    const label = el("label", "", "Знайти фрагмент за номером");
     label.htmlFor = "jump-input";
     const row = el("div", "jump-row");
     const input = document.createElement("input");
@@ -793,83 +1377,89 @@ document.addEventListener("DOMContentLoaded", () => {
 
     form.addEventListener("submit", event => {
       event.preventDefault();
-      const found = findExhibit(input.value);
       if (!input.value.trim()) { message.className = "jump-msg error"; message.textContent = "Введіть номер з таблички."; return; }
-      if (!found) { message.className = "jump-msg error"; message.textContent = "Експонат з номером «" + input.value.trim() + "» не знайдено."; return; }
+      const found = findItem(input.value);
+      if (!found) { message.className = "jump-msg error"; message.textContent = "Фрагмент з номером «" + input.value.trim() + "» не знайдено."; return; }
       message.className = "jump-msg";
       message.textContent = "";
       input.value = "";
-      showExhibit(found.id, { history: "push" });
+      selectItem(found, { play: isFile(found), sheet: true, history: "push" });
     });
     input.addEventListener("input", () => { message.className = "jump-msg"; message.textContent = ""; });
     return form;
   }
 
-  /* ================= Вікно експоната ================= */
+  /* ================= Вікно фрагмента (повний програвач і текст) ================= */
 
+  const sheet = $("sheet");
   const sheetBody = $("sheet-body");
   const prevButton = $("sheet-prev");
   const nextButton = $("sheet-next");
 
-  function neighbour(step) {
-    return current ? guide.flat[current.index + step] || null : null;
-  }
-
-  function goTo(exhibit, options) {
-    if (exhibit) showExhibit(exhibit.id, options || { history: "replace" });
-  }
-
-  /* options.history: "push" — новий запис історії (кнопка «Назад» закриває вікно), "replace" — замінити поточний, "none" */
-  function showExhibit(id, options = {}) {
-    const exhibit = guide && guide.byId.get(id);
-    if (!exhibit) return false;
-    stopAudio();
-    current = exhibit;
-
-    const prev = neighbour(-1);
-    const next = neighbour(1);
-
-    $("sheet-where").textContent = exhibit.hallTitle + " · " + (exhibit.index + 1) + " з " + guide.flat.length;
+  function renderSheet(item) {
+    const prev = neighbour(item, -1);
+    const next = neighbour(item, 1);
+    $("sheet-where").textContent = item.blockTitle + " · " + (item.index + 1) + " з " + guide.flat.length;
 
     const nodes = [];
-    if (exhibit.image) nodes.push(photo(exhibit.image, "sheet-photo", 1000));
+    if (item.image) nodes.push(photo(item.image, "sheet-photo", 1000));
 
     const title = el("div", "sheet-title");
-    if (exhibit.number) title.appendChild(el("span", "sheet-num", exhibit.number));
-    const heading = el("h2", "", exhibit.title);
+    if (item.number) title.appendChild(el("span", "sheet-num", item.number));
+    const heading = el("h2", "", item.title);
     heading.id = "sheet-title";
     title.appendChild(heading);
     nodes.push(title);
 
-    let player = null;
-    if (exhibit.audio) {
-      const block = audioBlock(exhibit.audio, {
-        title: (exhibit.number ? exhibit.number + ". " : "") + exhibit.title,
-        album: exhibit.hallTitle, image: exhibit.image || guide.image,
-        onEnded: () => { if (autoNext && next) { showExhibit(next.id, { history: "replace", autoplay: true }); } },
-        onPrev: prev ? () => goTo(prev, { history: "replace", autoplay: true }) : null,
-        onNext: next ? () => goTo(next, { history: "replace", autoplay: true }) : null
-      });
-      player = block.ctl;
+    if (item.audio) {
       const wrap = el("div", "sheet-audio");
-      wrap.appendChild(block.node);
-      if (player) {
-        const label = el("label", "auto");
-        const box = document.createElement("input");
-        box.type = "checkbox";
-        box.checked = autoNext;
-        box.addEventListener("change", () => { autoNext = box.checked; });
-        label.append(box, document.createTextNode("Після завершення переходити до наступного експоната"));
-        wrap.appendChild(label);
+      if (isFile(item)) {
+        wrap.appendChild(ctlFor(item).root);
+        wrap.appendChild(autoSwitch());
+      } else {
+        wrap.appendChild(audioBlock(item.audio, { title: labelOf(item), album: item.blockTitle, image: item.image || guide.image }).node);
       }
       nodes.push(wrap);
     }
 
-    if (exhibit.text) {
-      const textBlock = longText(exhibit.text, "sheet-text");
-      nodes.push(textBlock);
-    } else if (!exhibit.audio) {
-      nodes.push(el("p", "sheet-text", "Для цього експоната ще немає опису."));
+    const actions = el("div", "sheet-actions");
+    const out = el("p", "sheet-msg");
+    out.setAttribute("role", "status");
+    const share = el("button", "btn btn--outline");
+    share.type = "button";
+    share.append(icon("share"), document.createTextNode("Поділитися"));
+    share.addEventListener("click", () => shareLink(itemUrl(item.id), item.title + " — " + guide.title, item.title, out));
+    actions.appendChild(share);
+    if (item.map) {
+      const route = el("a", "btn btn--outline");
+      route.href = item.map;
+      route.target = "_blank";
+      route.rel = "noopener noreferrer";
+      route.append(icon("pin"), document.createTextNode("Прокласти маршрут"), el("span", "sr-only", " (відкриється в новій вкладці)"));
+      actions.appendChild(route);
+    }
+    nodes.push(actions, out);
+
+    if (item.text) {
+      const body = longText(item.text, "sheet-text");
+      body.id = "sheet-text";
+      if (item.audio) {                                      // слухають — текст за потреби (він же розшифровка аудіо)
+        body.hidden = true;
+        const toggle = el("button", "text-toggle", "Показати текст");
+        toggle.type = "button";
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.setAttribute("aria-controls", "sheet-text");
+        toggle.addEventListener("click", () => {
+          const open = body.hidden;
+          body.hidden = !open;
+          toggle.textContent = open ? "Сховати текст" : "Показати текст";
+          toggle.setAttribute("aria-expanded", String(open));
+        });
+        nodes.push(toggle);
+      }
+      nodes.push(body);
+    } else if (!item.audio) {
+      nodes.push(el("p", "sheet-text", "Для цього фрагмента ще немає опису."));
     }
 
     sheetBody.replaceChildren(...nodes);
@@ -877,53 +1467,48 @@ document.addEventListener("DOMContentLoaded", () => {
 
     prevButton.disabled = !prev;
     nextButton.disabled = !next;
-    prevButton.setAttribute("aria-label", prev ? "Попередній експонат: " + prev.title : "Попереднього експоната немає");
-    nextButton.setAttribute("aria-label", next ? "Наступний експонат: " + next.title : "Наступного експоната немає");
-
-    const wasOpen = sheet.open;
-    if (!wasOpen) {
-      sheet.showModal();
-      document.body.classList.add("ag-lock");
-    }
-    if (options.history === "push" && !wasOpen) {
-      history.pushState({ agItem: exhibit.id }, "", itemUrl(exhibit.id));
-      sheetPushed = true;
-    } else if (options.history !== "none") {
-      history.replaceState(history.state, "", itemUrl(exhibit.id));
-    }
-
-    if (options.autoplay && player) player.play();
-    return true;
+    prevButton.setAttribute("aria-label", prev ? "Попередній фрагмент: " + prev.title : "Попереднього фрагмента немає");
+    nextButton.setAttribute("aria-label", next ? "Наступний фрагмент: " + next.title : "Наступного фрагмента немає");
   }
 
-  function closeSheet() {
-    if (sheet.open) sheet.close();
+  /* mode: "push" — новий запис історії (кнопка «Назад» закриває вікно), "replace" — без нового запису, "none" */
+  function openSheet(item, mode) {
+    renderSheet(item);
+    if (sheet.open) return;
+    sheet.showModal();
+    document.body.classList.add("ag-lock");
+    if (mode === "push") {
+      history.pushState({ agSheet: true }, "", itemUrl(item.id));
+      sheetPushed = true;
+    }
   }
 
   sheet.addEventListener("close", () => {
     document.body.classList.remove("ag-lock");
-    stopAudio();
-    current = null;
-    if (skipHistoryOnClose) { skipHistoryOnClose = false; sheetPushed = false; return; }
+    if (skipHistoryOnClose) { skipHistoryOnClose = false; sheetPushed = false; syncUrl(); return; }
     if (sheetPushed) { sheetPushed = false; history.back(); }
-    else if (guide) history.replaceState(null, "", itemUrl(""));
+    else syncUrl();
   });
 
-  $("sheet-close").addEventListener("click", closeSheet);
-  sheet.addEventListener("click", event => { if (event.target === sheet) closeSheet(); });
-  prevButton.addEventListener("click", () => goTo(neighbour(-1)));
-  nextButton.addEventListener("click", () => goTo(neighbour(1)));
+  const goSheet = delta => {
+    const target = neighbour(current, delta);
+    if (!target) return;
+    selectItem(target, { play: playingItem() && isFile(target), history: "replace" });
+  };
+  $("sheet-close").addEventListener("click", () => { if (sheet.open) sheet.close(); });
+  sheet.addEventListener("click", event => { if (event.target === sheet) sheet.close(); });
+  prevButton.addEventListener("click", () => goSheet(-1));
+  nextButton.addEventListener("click", () => goSheet(1));
 
-  window.addEventListener("popstate", () => {
+  window.addEventListener("popstate", event => {
     if (!guide) return;
-    const item = text(new URLSearchParams(location.search).get("item"));
-    if (item) {
-      const found = findExhibit(item);
-      if (found) showExhibit(found.id, { history: "none" });
-    } else if (sheet.open) {
-      skipHistoryOnClose = true;
-      sheet.close();
+    if (event.state && event.state.agSheet) {                  // «Вперед» до запису з відкритим вікном
+      const found = findItem(new URLSearchParams(location.search).get("item"));
+      if (found) { current = found; expandBlock(found.blockIndex); openSheet(found, "none"); paintRows(); paintDock(true); }
+      return;
     }
+    if (sheet.open) { skipHistoryOnClose = true; sheet.close(); }
+    syncUrl();
   });
 
   /* ================= Старт ================= */
@@ -953,8 +1538,8 @@ document.addEventListener("DOMContentLoaded", () => {
         renderGuide(normalize(snapshot.id, data));
         const wanted = text(params.get("item"));
         if (wanted) {
-          const found = findExhibit(wanted);
-          if (found) showExhibit(found.id, { history: "replace" });
+          const found = findItem(wanted);
+          if (found) selectItem(found, { sheet: true, history: "replace", follow: false });
         }
         return;
       }
