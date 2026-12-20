@@ -250,6 +250,13 @@ main { width: min(1240px, calc(100% - 32px)); margin: 24px auto 60px; }
 .exh-body { padding: 4px 12px 14px; border-top: 1px solid var(--line); }
 .exh-body > .btn { min-height: 44px; margin-top: 12px; }
 .halls-add { margin-top: 14px; }
+.exh-addrow { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.exh-addrow .btn { min-height: 44px; }
+.bulk-note { margin-top: 8px; }
+.bulk-note:empty { display: none; }
+.bulk-note p { margin: 4px 0 0; font-size: 14px; }
+.bulk-note .bulk-fail { margin: 2px 0 0; padding-left: 18px; color: var(--red); font-size: 13.5px; }
+.afield select { width: 100%; max-width: 420px; min-height: 44px; padding: 8px 12px; border: 1.5px solid #cfd8e5; border-radius: 12px; background: #fff; color: var(--text); font: inherit; }
 .halls-stats { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
 .halls-stats.over { color: var(--red); font-weight: 700; }
 @media (max-width: 640px) {
@@ -687,15 +694,17 @@ const SECTIONS = {
   },
   audioguides: {
     group: "items", icon: "headphones", title: "Аудіогіди", mode: "collection", collection: "audioguides", guide: true, noPhotos: true,
-    desc: "Екскурсії залами музею з аудіо до кожного залу й експоната.",
-    note: "Гід з’являється на сторінці «Аудіогід» (розділ «Наші проєкти») лише після вмикання «Опубліковано». Зали й експонати додаються всередині гіда.",
+    desc: "Аудіоекскурсії: тематичні блоки з фрагментами, до кожного — аудіо, текст, фото й мапа.",
+    note: "Гід з’являється на сторінці «Аудіогід» (розділ «Наші проєкти») лише після вмикання «Опубліковано». Блоки й фрагменти додаються всередині гіда.",
     fields: [
       TITLE("Назва гіда"),
       F("subtitle", "Короткий підзаголовок", "text", { full: true }),
       F("image", "Обкладинка гіда (необов’язково)", "url", { full: true, preview: true, upload: true, help: "Натисніть «Завантажити фото» або вставте пряме посилання, що починається з https://" }),
+      F("duration", "Тривалість екскурсії (необов’язково)", "text", { help: "Наприклад: ≈ 30 хвилин. Показується на сторінці гіда й у списку гідів." }),
       F("description", "Вступ до гіда", "textarea", { rows: 5, max: 5000, help: "Кілька речень про екскурсію. Абзаци розділяйте порожнім рядком." }),
+      F("credits", "Автори й подяки (необов’язково)", "textarea", { rows: 3, max: 1000, help: "Наприклад: «Автор тексту: …» і «Озвучення: …». Кожен пункт — з нового рядка." }),
       F("audio", "Вступне аудіо гіда (необов’язково)", "audio", { help: "Завантажте файл або вставте посилання на YouTube чи SoundCloud." }),
-      F("halls", "Зали й експонати", "halls", { help: "Додайте зали в тому порядку, в якому відвідувачі їх проходять. У кожному залі — експонати з номером, текстом, фото й аудіо. Номер у табличці біля експоната має збігатися з номером тут." }),
+      F("halls", "Блоки й фрагменти", "halls", { help: "Додайте блоки в тому порядку, в якому відвідувачі їх проходять. У кожному блоці — фрагменти з номером, текстом, фото й аудіо. Номер у табличці біля фрагмента має збігатися з номером тут." }),
       ORDER, PUBLISHED
     ]
   },
@@ -1007,6 +1016,13 @@ function setStatus(id, message, kind = "") {
   node.className = "status" + (kind ? " " + kind : "");
 }
 
+// Підказку «Зачекайте, поки завершиться завантаження…» прибираємо, лише коли завантаження справді закінчилося
+const WAIT_STATUS = /^Зачекайте, поки завершиться завантаження/;
+function clearWaitStatus() {
+  const node = $("editorStatus");
+  if (!state.uploading && node && WAIT_STATUS.test(node.textContent)) setStatus("editorStatus", "");
+}
+
 function initFirebase() {
   try {
     if (!window.firebase) throw new Error("Не вдалося завантажити бібліотеку Firebase. Перевірте інтернет і оновіть сторінку.");
@@ -1228,7 +1244,7 @@ function buildItem(cfg, record) {
   if (cfg.guide) {
     const halls = Array.isArray(record.halls) ? record.halls : [];
     const exhibits = halls.reduce((sum, hall) => sum + (Array.isArray(hall && hall.exhibits) ? hall.exhibits.length : 0), 0);
-    meta.push("Залів: " + halls.length, "Експонатів: " + exhibits);
+    meta.push("Блоків: " + halls.length, "Фрагментів: " + exhibits);
   }
   if (record.order !== undefined && record.order !== null && record.order !== "") meta.push("Порядок: " + record.order);
   main.appendChild(el("span", "meta", meta.join(" · ")));
@@ -1639,6 +1655,7 @@ function createUploader(control) {
       state.uploading--;
       pick.disabled = false;
       bar.hidden = true;
+      clearWaitStatus();
     }
 
     const notes = [];
@@ -1665,7 +1682,7 @@ function putUploaded(control, url) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-/* ================= Аудіогіди: розбір посилань, завантаження аудіо, редактор залів ================= */
+/* ================= Аудіогіди: розбір посилань, завантаження аудіо, редактор блоків ================= */
 
 /* Розбір посилання на аудіо — та сама логіка, що й в audioguide.html (адмінка не залежить від публічного коду).
    Приймає лише https: YouTube, SoundCloud і пряме посилання на аудіофайл (mp3, m4a, aac, ogg, wav…).
@@ -1715,7 +1732,7 @@ function parseAudio(value, depth = 0) {
   return null;
 }
 
-/* Ліміти гіда (дзеркально в firestore.rules діє лише кількість залів) */
+/* Ліміти гіда (дзеркально в firestore.rules діє лише кількість блоків) */
 const AG = { halls: 40, exhibits: 150, hallText: 3000, exhibitText: 5000, number: 12, bytes: 900000 };
 const AUDIO_UPLOAD = { maxBytes: 45 * 1024 * 1024, timeout: 15 * 60 * 1000 };
 const AUDIO_ACCEPT = "audio/*,.mp3,.m4a,.aac,.ogg,.oga,.opus,.wav,.weba";
@@ -1745,7 +1762,7 @@ function normalizeHalls(raw) {
       id: safeId(hall.id), title: text(hall.title), description: text(hall.description), image: text(hall.image), audio: text(hall.audio),
       exhibits: (Array.isArray(hall.exhibits) ? hall.exhibits : []).map(entry => {
         const ex = obj(entry);
-        return { id: safeId(ex.id), number: text(ex.number), title: text(ex.title), text: text(ex.text), image: text(ex.image), audio: text(ex.audio) };
+        return { id: safeId(ex.id), number: text(ex.number), title: text(ex.title), text: text(ex.text), image: text(ex.image), audio: text(ex.audio), map: text(ex.map) };
       })
     };
   });
@@ -1755,9 +1772,9 @@ function normalizeHalls(raw) {
 function validateHalls(json) {
   const fail = (message, hallId, exhId, field) => ({ error: { message, hallId, exhId, field } });
   let list;
-  try { list = JSON.parse(json || "[]"); } catch { return fail("Не вдалося прочитати зали. Оновіть сторінку й спробуйте ще раз."); }
-  if (!Array.isArray(list)) return fail("Не вдалося прочитати зали. Оновіть сторінку й спробуйте ще раз.");
-  if (list.length > AG.halls) return fail("Забагато залів: дозволено до " + AG.halls + ".");
+  try { list = JSON.parse(json || "[]"); } catch { return fail("Не вдалося прочитати блоки. Оновіть сторінку й спробуйте ще раз."); }
+  if (!Array.isArray(list)) return fail("Не вдалося прочитати блоки. Оновіть сторінку й спробуйте ще раз.");
+  if (list.length > AG.halls) return fail("Забагато блоків: дозволено до " + AG.halls + ".");
 
   const out = [];
   const numbers = new Map();
@@ -1766,33 +1783,33 @@ function validateHalls(json) {
 
   for (let hi = 0; hi < list.length; hi++) {
     const hall = list[hi];
-    const name = "Зал " + (hi + 1);
+    const name = "Блок " + (hi + 1);
     const title = text(hall.title);
-    if (!title) return fail(name + ": вкажіть назву залу.", hall.id, null, "title");
-    if (title.length > MAX.title) return fail(name + ": назва залу задовга (понад " + MAX.title + " символів).", hall.id, null, "title");
+    if (!title) return fail(name + ": вкажіть назву блоку.", hall.id, null, "title");
+    if (title.length > MAX.title) return fail(name + ": назва блоку задовга (понад " + MAX.title + " символів).", hall.id, null, "title");
     if (!/^[a-z0-9]{4,16}$/.test(text(hall.id)) || ids.has(hall.id)) return fail(name + ": внутрішня помилка. Оновіть сторінку.", hall.id);
     ids.add(hall.id);
 
     const description = text(hall.description);
-    if (description.length > AG.hallText) return fail("«" + title + "»: опис залу задовгий (" + description.length + " із " + AG.hallText + " символів).", hall.id, null, "description");
+    if (description.length > AG.hallText) return fail("«" + title + "»: опис блоку задовгий (" + description.length + " із " + AG.hallText + " символів).", hall.id, null, "description");
     const image = text(hall.image);
-    if (image && (!isHttps(image) || image.length > MAX.url)) return fail("«" + title + "»: фото залу має бути повним посиланням, що починається з https://", hall.id, null, "image");
+    if (image && (!isHttps(image) || image.length > MAX.url)) return fail("«" + title + "»: фото блоку має бути повним посиланням, що починається з https://", hall.id, null, "image");
     const audioRaw = text(hall.audio);
     let audio = "";
     if (audioRaw) {
       const parsed = parseAudio(audioRaw);
-      if (!parsed || parsed.url.length > MAX.url) return fail("«" + title + "»: аудіо залу не розпізнано. Підтримуються YouTube, SoundCloud і файли mp3, m4a, ogg, wav.", hall.id, null, "audio");
+      if (!parsed || parsed.url.length > MAX.url) return fail("«" + title + "»: аудіо блоку не розпізнано. Підтримуються YouTube, SoundCloud і файли mp3, m4a, ogg, wav.", hall.id, null, "audio");
       audio = parsed.url;
     }
 
     const exhibits = Array.isArray(hall.exhibits) ? hall.exhibits : [];
-    if (exhibits.length > AG.exhibits) return fail("«" + title + "»: забагато експонатів (дозволено до " + AG.exhibits + " у залі).", hall.id);
+    if (exhibits.length > AG.exhibits) return fail("«" + title + "»: забагато фрагментів (дозволено до " + AG.exhibits + " у блоці).", hall.id);
     const outExhibits = [];
     for (let xi = 0; xi < exhibits.length; xi++) {
       const ex = exhibits[xi];
-      const exName = "«" + title + "», експонат " + (xi + 1);
+      const exName = "«" + title + "», фрагмент " + (xi + 1);
       const exTitle = text(ex.title);
-      if (!exTitle) return fail(exName + ": вкажіть назву експоната.", hall.id, ex.id, "title");
+      if (!exTitle) return fail(exName + ": вкажіть назву фрагмента.", hall.id, ex.id, "title");
       if (exTitle.length > MAX.title) return fail(exName + ": назва задовга (понад " + MAX.title + " символів).", hall.id, ex.id, "title");
       if (!/^[a-z0-9]{4,16}$/.test(text(ex.id)) || ids.has(ex.id)) return fail(exName + ": внутрішня помилка. Оновіть сторінку.", hall.id, ex.id);
       ids.add(ex.id);
@@ -1800,13 +1817,15 @@ function validateHalls(json) {
       if (number.length > AG.number) return fail(exName + ": номер задовгий (до " + AG.number + " символів).", hall.id, ex.id, "number");
       if (number) {
         const key = number.toLocaleLowerCase("uk");
-        if (numbers.has(key)) return fail("Номер «" + number + "» повторюється (" + numbers.get(key) + " і «" + exTitle + "»). Кожен експонат має свій номер.", hall.id, ex.id, "number");
+        if (numbers.has(key)) return fail("Номер «" + number + "» повторюється (" + numbers.get(key) + " і «" + exTitle + "»). Кожен фрагмент має свій номер.", hall.id, ex.id, "number");
         numbers.set(key, "«" + exTitle + "»");
       }
       const body = text(ex.text);
       if (body.length > AG.exhibitText) return fail(exName + ": текст задовгий (" + body.length + " із " + AG.exhibitText + " символів).", hall.id, ex.id, "text");
       const exImage = text(ex.image);
       if (exImage && (!isHttps(exImage) || exImage.length > MAX.url)) return fail(exName + ": фото має бути повним посиланням, що починається з https://", hall.id, ex.id, "image");
+      const exMap = text(ex.map);
+      if (exMap && (!isHttps(exMap) || exMap.length > MAX.url)) return fail(exName + ": посилання на мапу має бути повним і починатися з https://", hall.id, ex.id, "map");
       const exAudioRaw = text(ex.audio);
       let exAudio = "";
       if (exAudioRaw) {
@@ -1815,7 +1834,7 @@ function validateHalls(json) {
         exAudio = parsed.url;
       }
       const clean = { id: ex.id, title: exTitle };
-      optional(clean, "number", number); optional(clean, "text", body); optional(clean, "image", exImage); optional(clean, "audio", exAudio);
+      optional(clean, "number", number); optional(clean, "text", body); optional(clean, "image", exImage); optional(clean, "audio", exAudio); optional(clean, "map", exMap);
       outExhibits.push(clean);
     }
     const cleanHall = { id: hall.id, title };
@@ -1910,6 +1929,7 @@ function createAudioUploader(onUrl, isAlive) {
       state.uploading--;
       pick.disabled = false;
       bar.hidden = true;
+      clearWaitStatus();
     }
   }
 
@@ -2013,7 +2033,7 @@ function createAudioControl(def, value) {
   return control;
 }
 
-/* Поле «фото» всередині залу чи експоната: посилання + кнопка «Завантажити фото» + мініатюра */
+/* Поле «фото» всередині блоку чи фрагмента: посилання + кнопка «Завантажити фото» + мініатюра */
 function createPhotoField({ id, label, value, onInput, alive, onStale }) {
   const wrap = el("div", "afield");
   const caption = el("label", "", label);
@@ -2055,7 +2075,7 @@ function createPhotoField({ id, label, value, onInput, alive, onStale }) {
   return { wrap, input, uploader };
 }
 
-/* ---- редактор залів і експонатів ---- */
+/* ---- редактор блоків і фрагментів ---- */
 
 function createHallsControl(def, value) {
   const id = "f_" + def.name;
@@ -2075,8 +2095,8 @@ function createHallsControl(def, value) {
   const alive = () => wrap.isConnected;
   const tracked = new Set();  // завантажувачі, що зараз є на екрані
   const track = field => { if (field.uploader) tracked.add(field.uploader); return field; };
-  const open = new Set();     // розгорнуті зали
-  const openEx = new Set();   // розгорнуті експонати
+  const open = new Set();     // розгорнуті блоки
+  const openEx = new Set();   // розгорнуті фрагменти
   if (model.length <= 3) model.forEach(hall => open.add(hall.id));
 
   const help = el("p", "halls-help", def.help || "");
@@ -2085,7 +2105,7 @@ function createHallsControl(def, value) {
   listNode.setAttribute("aria-labelledby", heading.id);
   const live = el("p", "sr-only");
   live.setAttribute("aria-live", "polite");
-  const addHall = button("btn btn--ghost js-add-hall", "Додати зал", "plus");
+  const addHall = button("btn btn--ghost js-add-hall", "Додати блок", "plus");
   const stats = el("p", "halls-stats");
   const errorNode = el("p", "error-msg");
   errorNode.id = id + "_err";
@@ -2103,7 +2123,7 @@ function createHallsControl(def, value) {
       const exhibits = model.reduce((sum, hall) => sum + hall.exhibits.length, 0);
       const withAudio = model.reduce((sum, hall) => sum + hall.exhibits.filter(ex => text(ex.audio)).length, 0);
       const kb = Math.round(new Blob([input.value]).size / 1000);
-      stats.textContent = "Залів: " + model.length + " · експонатів: " + exhibits + " · з аудіо: " + withAudio + " · обсяг даних ≈ " + kb + " КБ із " + Math.round(AG.bytes / 1000);
+      stats.textContent = "Блоків: " + model.length + " · фрагментів: " + exhibits + " · з аудіо: " + withAudio + " · обсяг даних ≈ " + kb + " КБ із " + Math.round(AG.bytes / 1000);
       stats.classList.toggle("over", kb > AG.bytes / 1000 * 0.8);
     }, 150);
   }
@@ -2159,6 +2179,28 @@ function createHallsControl(def, value) {
     return node;
   }
 
+  function lineField({ id: fieldId, cls, value: initial, label, placeholder, help, type, onInput }) {
+    const holder = el("div", "afield");
+    const caption = el("label", "", label);
+    caption.htmlFor = fieldId;
+    const field = document.createElement("input");
+    field.type = type || "text";
+    field.id = fieldId;
+    field.className = cls;
+    field.value = initial;
+    field.placeholder = placeholder || "";
+    field.autocomplete = "off";
+    field.addEventListener("input", () => onInput(field.value));
+    holder.append(caption, field);
+    if (help) {
+      const note = el("p", "audio-note", help);
+      note.id = fieldId + "_help";
+      field.setAttribute("aria-describedby", note.id);
+      holder.appendChild(note);
+    }
+    return holder;
+  }
+
   function textArea({ cls, value: initial, label, rows, max, onInput }) {
     const holder = el("div", "afield");
     const caption = el("label", "", label);
@@ -2184,6 +2226,144 @@ function createHallsControl(def, value) {
     return holder;
   }
 
+  /* ---- кілька аудіофайлів одразу: з кожного стає фрагмент, назву й номер беремо з імені файла ---- */
+  const bulk = new Map();       // id блоку → стан завантаження (переживає перемальовування редактора)
+
+  function titleFromFile(name) {
+    let base = String(name || "").replace(/\.[^.]+$/, "").replace(/_+/g, " ").replace(/\s+/g, " ").trim();
+    let number = "";
+    const lead = /^(\d{1,4})\s*[.)\-–—:]?\s+(.+)$/.exec(base) || /^(\d{1,4})[.)\-–—:]\s*(.+)$/.exec(base);
+    if (lead) { number = String(Number(lead[1])); base = lead[2].trim(); }
+    if (base) base = base.charAt(0).toLocaleUpperCase("uk") + base.slice(1);
+    return { number, title: base || "Фрагмент" };
+  }
+
+  function uniqueNumber(candidate) {
+    if (candidate) {
+      const wanted = candidate.toLocaleLowerCase("uk");
+      const taken = model.some(h => h.exhibits.some(x => text(x.number).toLocaleLowerCase("uk") === wanted));
+      if (!taken) return candidate;
+    }
+    return nextNumber();
+  }
+
+  function paintBulkInto(node, job) {
+    node.replaceChildren();
+    if (!job) return;
+    if (job.running) {
+      const line = el("p", "audio-note", "Завантажуємо аудіо: " + Math.min(job.done + 1, job.total) + " з " + job.total + (job.current ? " · " + job.current : "") + " · " + Math.round(job.ratio * 100) + "%");
+      const bar = el("div", "upload-bar");
+      const fill = el("span");
+      fill.style.width = Math.round(((job.done + job.ratio) / Math.max(1, job.total)) * 100) + "%";
+      bar.appendChild(fill);
+      node.append(line, bar);
+      return;
+    }
+    const okCount = job.total - job.failed.filter(item => item.startsWith("⚠ ")).length;
+    const summary = job.total
+      ? "Готово: аудіо завантажено для " + Math.max(0, okCount) + " з " + job.total + " фрагментів. Не забудьте натиснути «Зберегти»."
+      : "Нічого не додано.";
+    node.appendChild(el("p", "audio-note " + (job.failed.length ? "warn" : "ok"), summary));
+    if (job.failed.length) {
+      const list = el("ul", "bulk-fail");
+      job.failed.forEach(item => list.appendChild(el("li", "", item.replace(/^⚠ /, ""))));
+      node.appendChild(list);
+    }
+  }
+  const paintBulk = hallId => {
+    const node = wrap.querySelector('[data-bulk="' + sel(hallId) + '"]');
+    if (node) paintBulkInto(node, bulk.get(hallId));
+  };
+
+  async function addFromFiles(hall, picked) {
+    if (!alive()) return;
+    if (state.media === undefined) await getMedia();
+    if (!alive()) return;
+    const media = state.media;
+    if (!mediaValid(media)) { toast("Спершу один раз налаштуйте завантаження (розділ «Завантаження фото» в меню).", { error: true }); return; }
+    const problems = [];
+    const good = [];
+    [...picked].sort((a, b) => a.name.localeCompare(b.name, "uk", { numeric: true, sensitivity: "base" })).forEach(file => {
+      if (!(/^audio\//.test(file.type) || AUDIO_FILE_RE.test(file.name))) problems.push(file.name + " — це не аудіо (потрібен mp3, m4a, wav або ogg)");
+      else if (file.size > AUDIO_UPLOAD.maxBytes) problems.push(file.name + " — завеликий (" + Math.round(file.size / 1048576) + " МБ, максимум " + Math.round(AUDIO_UPLOAD.maxBytes / 1048576) + " МБ)");
+      else good.push(file);
+    });
+    const room = Math.max(0, AG.exhibits - hall.exhibits.length);
+    if (good.length > room) { problems.push("Не вмістилося файлів: " + (good.length - room) + " (у блоці не більше " + AG.exhibits + " фрагментів)"); good.length = room; }
+    const job = { running: good.length > 0, done: 0, total: good.length, failed: problems, current: "", ratio: 0 };
+    bulk.set(hall.id, job);
+    if (!good.length) { paintBulk(hall.id); return; }
+
+    const taken = new Set([...model.map(h => h.id), ...model.flatMap(h => h.exhibits.map(x => x.id))]);
+    const created = good.map(file => {
+      const parsed = titleFromFile(file.name);
+      const fresh = { id: newId(taken), number: uniqueNumber(parsed.number), title: parsed.title, text: "", image: "", audio: "", map: "" };
+      hall.exhibits.push(fresh);
+      return { file, fresh };
+    });
+    sync();
+    render();
+    paintBulk(hall.id);
+
+    state.uploading++;
+    try {
+      for (const { file, fresh } of created) {
+        if (!alive()) return;
+        job.current = file.name;
+        job.ratio = 0;
+        paintBulk(hall.id);
+        try {
+          const url = await uploadToCloudinary(file, file.name, media, ratio => { job.ratio = ratio; paintBulk(hall.id); }, "video");
+          fresh.audio = url;
+          sync();
+        } catch (error) {
+          console.error("Завантаження аудіо:", error);
+          job.failed.push("⚠ " + file.name + " — " + ((error && error.message) || "помилка завантаження") + " Фрагмент створено без аудіо: додайте файл вручну.");
+        }
+        job.done++;
+      }
+    } finally {
+      state.uploading--;
+      job.running = false;
+      job.current = "";
+      clearWaitStatus();
+    }
+    if (!alive()) return;
+    render();
+    paintBulk(hall.id);
+    announce("Завантаження аудіо завершено.");
+  }
+
+  function buildBulk(hall) {
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.multiple = true;
+    picker.accept = AUDIO_ACCEPT;
+    picker.hidden = true;
+    picker.tabIndex = -1;
+    picker.name = "audio_files";
+    const pick = button("btn btn--ghost js-add-from-files", "Додати фрагменти з аудіофайлів", "plus");
+    pick.title = "Виберіть одразу кілька файлів: з кожного створиться фрагмент, а назву й номер візьмемо з імені файла (наприклад, «03 Брама.mp3»)";
+    const note = el("div", "bulk-note");
+    note.dataset.bulk = hall.id;
+    note.setAttribute("role", "status");
+    note.setAttribute("aria-live", "polite");
+    pick.addEventListener("click", async () => {
+      const job = bulk.get(hall.id);
+      if (job && job.running) { toast("Файли цього блоку ще завантажуються.", { error: true }); return; }
+      if (state.media === undefined) await getMedia();
+      if (!mediaValid(state.media)) { toast("Спершу один раз налаштуйте завантаження (розділ «Завантаження фото» в меню).", { error: true }); return; }
+      picker.click();
+    });
+    picker.addEventListener("change", () => {
+      const files = picker.files ? [...picker.files] : [];
+      picker.value = "";
+      if (files.length) addFromFiles(hall, files);
+    });
+    paintBulkInto(note, bulk.get(hall.id));
+    return { pick, picker, note };
+  }
+
   function buildHall(hall, hi) {
     const isOpen = open.has(hall.id);
     const card = el("section", "hall");
@@ -2191,75 +2371,79 @@ function createHallsControl(def, value) {
     card.setAttribute("role", "listitem");
 
     const head = el("div", "hall-head");
-    head.appendChild(el("span", "hall-num", "Зал " + (hi + 1)));
+    head.appendChild(el("span", "hall-num", "Блок " + (hi + 1)));
     head.appendChild(textInput({
-      cls: "hall-title js-f-title", value: hall.title, placeholder: "Назва залу", label: "Назва залу " + (hi + 1), max: MAX.title,
+      cls: "hall-title js-f-title", value: hall.title, placeholder: "Назва блоку", label: "Назва блоку " + (hi + 1), max: MAX.title,
       onInput: v => { hall.title = v; sync(); }
     }));
 
     const actions = el("div", "hall-actions");
-    const up = smallButton("js-up", "", "up", "Перемістити зал " + (hi + 1) + " вище", () => {
-      if (swap(model, hi, -1)) { sync(); render('[data-hall="' + sel(hall.id) + '"] .hall-title'); announce("Зал «" + (hall.title || "без назви") + "» тепер " + (hi) + "-й."); }
+    const up = smallButton("js-up", "", "up", "Перемістити блок " + (hi + 1) + " вище", () => {
+      if (swap(model, hi, -1)) { sync(); render('[data-hall="' + sel(hall.id) + '"] .hall-title'); announce("Блок «" + (hall.title || "без назви") + "» тепер " + (hi) + "-й."); }
     });
-    const down = smallButton("js-down", "", "arrow-down", "Перемістити зал " + (hi + 1) + " нижче", () => {
-      if (swap(model, hi, 1)) { sync(); render('[data-hall="' + sel(hall.id) + '"] .hall-title'); announce("Зал «" + (hall.title || "без назви") + "» тепер " + (hi + 2) + "-й."); }
+    const down = smallButton("js-down", "", "arrow-down", "Перемістити блок " + (hi + 1) + " нижче", () => {
+      if (swap(model, hi, 1)) { sync(); render('[data-hall="' + sel(hall.id) + '"] .hall-title'); announce("Блок «" + (hall.title || "без назви") + "» тепер " + (hi + 2) + "-й."); }
     });
     up.disabled = hi === 0;
     down.disabled = hi === model.length - 1;
-    const toggle = smallButton("js-toggle", "", "chevron", (isOpen ? "Згорнути" : "Розгорнути") + " зал " + (hi + 1), () => {
+    const toggle = smallButton("js-toggle", "", "chevron", (isOpen ? "Згорнути" : "Розгорнути") + " блок " + (hi + 1), () => {
       if (open.has(hall.id)) open.delete(hall.id); else open.add(hall.id);
       render('[data-hall="' + sel(hall.id) + '"] .js-toggle');
     });
     toggle.setAttribute("aria-expanded", String(isOpen));
     toggle.setAttribute("aria-controls", "hb_" + hall.id);
     if (isOpen) toggle.classList.add("is-open");
-    const remove = smallButton("js-del hbtn--danger", "", "trash", "Видалити зал " + (hi + 1), async () => {
+    const remove = smallButton("js-del hbtn--danger", "", "trash", "Видалити блок " + (hi + 1), async () => {
       const filled = hall.title || hall.description || hall.image || hall.audio || hall.exhibits.length;
       if (filled && !(await askConfirm({
-        title: "Видалити зал?",
-        message: "Зал «" + (hall.title || "без назви") + "» разом з усіма експонатами (" + hall.exhibits.length + ") буде видалено з гіда. Якщо помилилися — закрийте редактор без збереження.",
+        title: "Видалити блок?",
+        message: "Блок «" + (hall.title || "без назви") + "» разом з усіма фрагментами (" + hall.exhibits.length + ") буде видалено з гіда. Якщо помилилися — закрийте редактор без збереження.",
         ok: "Видалити", cancel: "Скасувати", danger: true
       }))) return;
       model.splice(hi, 1);
       sync();
       render(".js-add-hall");
-      announce("Зал видалено.");
+      announce("Блок видалено.");
     });
     actions.append(up, down, toggle, remove);
     head.appendChild(actions);
     card.appendChild(head);
 
-    const summary = el("p", "hall-summary", hall.exhibits.length ? "Експонатів: " + hall.exhibits.length : "Експонатів ще немає");
+    const summary = el("p", "hall-summary", hall.exhibits.length ? "Фрагментів: " + hall.exhibits.length : "Фрагментів ще немає");
     if (!isOpen) { card.appendChild(summary); return card; }
 
     const body = el("div", "hall-body");
     body.id = "hb_" + hall.id;
     body.appendChild(textArea({
-      cls: "js-f-description", value: hall.description, label: "Опис залу (необов’язково)", rows: 3, max: AG.hallText,
+      cls: "js-f-description", value: hall.description, label: "Опис блоку (необов’язково)", rows: 3, max: AG.hallText,
       onInput: v => { hall.description = v; sync(); }
     }));
-    body.appendChild(track(createPhotoField({ id: "hp_" + hall.id, label: "Фото залу (необов’язково)", value: hall.image, alive, onStale, onInput: v => { hall.image = v; sync(); } })).wrap);
-    const hallAudio = track(createAudioField({ id: "ha_" + hall.id, label: "Аудіо-вступ до залу (необов’язково)", value: hall.audio, alive, onStale, onInput: v => { hall.audio = v; sync(); } }));
+    body.appendChild(track(createPhotoField({ id: "hp_" + hall.id, label: "Фото блоку (необов’язково)", value: hall.image, alive, onStale, onInput: v => { hall.image = v; sync(); } })).wrap);
+    const hallAudio = track(createAudioField({ id: "ha_" + hall.id, label: "Аудіо-вступ до блоку (необов’язково)", value: hall.audio, alive, onStale, onInput: v => { hall.audio = v; sync(); } }));
     hallAudio.input.classList.add("js-f-audio");
     body.appendChild(hallAudio.wrap);
 
-    body.appendChild(el("h4", "exh-heading", "Експонати залу"));
+    body.appendChild(el("h4", "exh-heading", "Фрагменти блоку"));
     const exList = el("div", "exhibits");
     exList.setAttribute("role", "list");
     hall.exhibits.forEach((ex, xi) => exList.appendChild(buildExhibit(hall, ex, xi)));
     body.appendChild(exList);
 
-    const add = button("btn btn--ghost js-add-exhibit", "Додати експонат", "plus");
+    const add = button("btn btn--ghost js-add-exhibit", "Додати фрагмент", "plus");
     add.addEventListener("click", () => {
-      if (hall.exhibits.length >= AG.exhibits) { toast("У залі вже " + AG.exhibits + " експонатів — це максимум.", { error: true }); return; }
+      if (hall.exhibits.length >= AG.exhibits) { toast("У блоці вже " + AG.exhibits + " фрагментів — це максимум.", { error: true }); return; }
       const taken = new Set([...model.map(h => h.id), ...model.flatMap(h => h.exhibits.map(x => x.id))]);
-      const fresh = { id: newId(taken), number: nextNumber(), title: "", text: "", image: "", audio: "" };
+      const fresh = { id: newId(taken), number: nextNumber(), title: "", text: "", image: "", audio: "", map: "" };
       hall.exhibits.push(fresh);
       openEx.add(fresh.id);
       sync();
       render('[data-exh="' + sel(fresh.id) + '"] .exh-title');
     });
-    body.appendChild(add);
+    const addRow = el("div", "exh-addrow");
+    const bulkUi = buildBulk(hall);
+    addRow.append(add, bulkUi.pick, bulkUi.picker);
+    body.append(addRow, bulkUi.note);
+    body.appendChild(el("p", "audio-note", "Порада: назвіть файли «01 Заснування.mp3», «02 Брама.mp3» — номер і назва підставляться самі."));
     card.appendChild(body);
     return card;
   }
@@ -2272,48 +2456,49 @@ function createHallsControl(def, value) {
 
     const head = el("div", "exh-head");
     head.appendChild(textInput({
-      cls: "exh-num js-f-number", value: ex.number, placeholder: "№", label: "Номер експоната " + (xi + 1) + " у залі «" + (hall.title || "без назви") + "»", max: AG.number,
+      cls: "exh-num js-f-number", value: ex.number, placeholder: "№", label: "Номер фрагмента " + (xi + 1) + " у блоці «" + (hall.title || "без назви") + "»", max: AG.number,
       onInput: v => { ex.number = v; sync(); }
     }));
     head.appendChild(textInput({
-      cls: "exh-title js-f-title", value: ex.title, placeholder: "Назва експоната", label: "Назва експоната " + (xi + 1), max: MAX.title,
+      cls: "exh-title js-f-title", value: ex.title, placeholder: "Назва фрагмента", label: "Назва фрагмента " + (xi + 1), max: MAX.title,
       onInput: v => { ex.title = v; sync(); }
     }));
 
     const flags = el("span", "exh-flags");
     if (text(ex.audio)) flags.appendChild(el("span", "exh-flag", "аудіо"));
     if (text(ex.image)) flags.appendChild(el("span", "exh-flag", "фото"));
+    if (text(ex.map)) flags.appendChild(el("span", "exh-flag", "мапа"));
     head.appendChild(flags);
 
     const actions = el("div", "exh-actions");
     const rowSel = '[data-exh="' + sel(ex.id) + '"] .exh-title';
-    const up = smallButton("js-up", "", "up", "Перемістити експонат " + (xi + 1) + " вище", () => {
-      if (swap(hall.exhibits, xi, -1)) { sync(); render(rowSel); announce("Експонат переміщено вище."); }
+    const up = smallButton("js-up", "", "up", "Перемістити фрагмент " + (xi + 1) + " вище", () => {
+      if (swap(hall.exhibits, xi, -1)) { sync(); render(rowSel); announce("Фрагмент переміщено вище."); }
     });
-    const down = smallButton("js-down", "", "arrow-down", "Перемістити експонат " + (xi + 1) + " нижче", () => {
-      if (swap(hall.exhibits, xi, 1)) { sync(); render(rowSel); announce("Експонат переміщено нижче."); }
+    const down = smallButton("js-down", "", "arrow-down", "Перемістити фрагмент " + (xi + 1) + " нижче", () => {
+      if (swap(hall.exhibits, xi, 1)) { sync(); render(rowSel); announce("Фрагмент переміщено нижче."); }
     });
     up.disabled = xi === 0;
     down.disabled = xi === hall.exhibits.length - 1;
-    const toggle = smallButton("js-toggle", "", "chevron", (isOpen ? "Згорнути" : "Розгорнути") + " експонат " + (xi + 1), () => {
+    const toggle = smallButton("js-toggle", "", "chevron", (isOpen ? "Згорнути" : "Розгорнути") + " фрагмент " + (xi + 1), () => {
       if (openEx.has(ex.id)) openEx.delete(ex.id); else openEx.add(ex.id);
       render('[data-exh="' + sel(ex.id) + '"] .js-toggle');
     });
     toggle.setAttribute("aria-expanded", String(isOpen));
     toggle.setAttribute("aria-controls", "eb_" + ex.id);
     if (isOpen) toggle.classList.add("is-open");
-    const remove = smallButton("js-del hbtn--danger", "", "trash", "Видалити експонат " + (xi + 1), async () => {
+    const remove = smallButton("js-del hbtn--danger", "", "trash", "Видалити фрагмент " + (xi + 1), async () => {
       const filled = ex.title || ex.text || ex.image || ex.audio;
       if (filled && !(await askConfirm({
-        title: "Видалити експонат?",
-        message: "Експонат «" + (ex.title || "без назви") + "» буде видалено із залу. Якщо помилилися — закрийте редактор без збереження.",
+        title: "Видалити фрагмент?",
+        message: "Фрагмент «" + (ex.title || "без назви") + "» буде видалено із блоку. Якщо помилилися — закрийте редактор без збереження.",
         ok: "Видалити", cancel: "Скасувати", danger: true
       }))) return;
       hall.exhibits.splice(xi, 1);
       openEx.delete(ex.id);
       sync();
       render('[data-hall="' + sel(hall.id) + '"] .js-add-exhibit');
-      announce("Експонат видалено.");
+      announce("Фрагмент видалено.");
     });
     actions.append(up, down, toggle, remove);
     head.appendChild(actions);
@@ -2324,30 +2509,61 @@ function createHallsControl(def, value) {
     const body = el("div", "exh-body");
     body.id = "eb_" + ex.id;
     body.appendChild(textArea({
-      cls: "js-f-text", value: ex.text, label: "Текст про експонат (його побачать на сторінці, це також розшифровка аудіо)", rows: 5, max: AG.exhibitText,
+      cls: "js-f-text", value: ex.text, label: "Текст про фрагмент (його побачать на сторінці, це також розшифровка аудіо)", rows: 5, max: AG.exhibitText,
       onInput: v => { ex.text = v; sync(); }
     }));
-    body.appendChild(track(createPhotoField({ id: "xp_" + ex.id, label: "Фото експоната (необов’язково)", value: ex.image, alive, onStale, onInput: v => { ex.image = v; sync(); } })).wrap);
-    const audio = track(createAudioField({ id: "xa_" + ex.id, label: "Аудіо про експонат", value: ex.audio, alive, onStale, onInput: v => { ex.audio = v; sync(); } }));
+    body.appendChild(track(createPhotoField({ id: "xp_" + ex.id, label: "Фото фрагмента (необов’язково)", value: ex.image, alive, onStale, onInput: v => { ex.image = v; sync(); } })).wrap);
+    const audio = track(createAudioField({ id: "xa_" + ex.id, label: "Аудіо про фрагмент", value: ex.audio, alive, onStale, onInput: v => { ex.audio = v; sync(); } }));
     audio.input.classList.add("js-f-audio");
     body.appendChild(audio.wrap);
 
+    body.appendChild(lineField({
+      id: "xm_" + ex.id, cls: "js-f-map", label: "Посилання на мапу (необов’язково)", value: ex.map, type: "url",
+      placeholder: "https://maps.app.goo.gl/…",
+      help: "Відвідувач побачить кнопку «Прокласти маршрут». У Google Maps: знайдіть місце → «Поділитися» → скопіюйте посилання.",
+      onInput: v => { ex.map = v; sync(); }
+    }));
+    if (model.length > 1) {
+      const holder = el("div", "afield");
+      const caption = el("label", "", "Перенести до іншого блоку");
+      const select = document.createElement("select");
+      select.id = "mv_" + ex.id;
+      select.className = "js-move";
+      caption.htmlFor = select.id;
+      select.appendChild(new Option("— залишити в цьому блоці —", ""));
+      model.forEach((other, oi) => { if (other.id !== hall.id) select.appendChild(new Option((oi + 1) + ". " + (other.title || "без назви"), other.id)); });
+      select.addEventListener("change", () => {
+        const target = model.find(item => item.id === select.value);
+        if (!target) return;
+        if (target.exhibits.length >= AG.exhibits) { toast("У блоці «" + (target.title || "без назви") + "» уже " + AG.exhibits + " фрагментів — це максимум.", { error: true }); select.value = ""; return; }
+        hall.exhibits.splice(hall.exhibits.indexOf(ex), 1);
+        target.exhibits.push(ex);
+        open.add(target.id);
+        openEx.add(ex.id);
+        sync();
+        render('[data-exh="' + sel(ex.id) + '"] .exh-title');
+        announce("Фрагмент перенесено до блоку «" + (target.title || "без назви") + "».");
+      });
+      holder.append(caption, select);
+      body.appendChild(holder);
+    }
+
     const qr = button("btn btn--ghost btn--sm", "QR-код для таблички", "download");
-    qr.title = "QR-код, який відкриває цей експонат (для друку на табличці)";
+    qr.title = "QR-код, який відкриває цей фрагмент (для друку на табличці)";
     qr.addEventListener("click", () => {
       const guideId = state.editing && state.editing.id;
       if (!guideId) { toast("Спершу збережіть гід: QR-код створюється для збереженого й опублікованого гіда."); return; }
       openQrUrl(SITE_URL + "audioguide.html?id=" + encodeUri(guideId) + "&item=" + encodeUri(ex.id),
-        (ex.number ? "№ " + ex.number + " · " : "") + (ex.title || "Експонат"), "qr-guide-" + guideId.replace(/[^\w-]+/g, "") + "-" + ex.id);
+        (ex.number ? "№ " + ex.number + " · " : "") + (ex.title || "Фрагмент"), "qr-guide-" + guideId.replace(/[^\w-]+/g, "") + "-" + ex.id);
     });
     body.appendChild(qr);
     row.appendChild(body);
     return row;
   }
 
-  /* Після помилки перевірки: розгортаємо потрібний зал/експонат і ставимо курсор у проблемне поле */
+  /* Після помилки перевірки: розгортаємо потрібний блок/фрагмент і ставимо курсор у проблемне поле */
   const HALL_SEL = { title: ".hall-title", description: ".js-f-description", image: "input[id^='hp_']", audio: ".js-f-audio" };
-  const EXH_SEL = { title: ".js-f-title", number: ".js-f-number", text: ".js-f-text", image: "input[id^='xp_']", audio: ".js-f-audio" };
+  const EXH_SEL = { title: ".js-f-title", number: ".js-f-number", text: ".js-f-text", image: "input[id^='xp_']", audio: ".js-f-audio", map: ".js-f-map" };
 
   function reveal(problem) {
     if (!problem || !problem.hallId) { addHall.focus(); return; }
@@ -2369,14 +2585,14 @@ function createHallsControl(def, value) {
   }
 
   addHall.addEventListener("click", () => {
-    if (model.length >= AG.halls) { toast("Залів уже " + AG.halls + " — це максимум.", { error: true }); return; }
+    if (model.length >= AG.halls) { toast("Блоків уже " + AG.halls + " — це максимум.", { error: true }); return; }
     const taken = new Set([...model.map(h => h.id), ...model.flatMap(h => h.exhibits.map(x => x.id))]);
     const fresh = { id: newId(taken), title: "", description: "", image: "", audio: "", exhibits: [] };
     model.push(fresh);
     open.add(fresh.id);
     sync();
     render('[data-hall="' + sel(fresh.id) + '"] .hall-title');
-    announce("Додано зал " + model.length + ".");
+    announce("Додано блок " + model.length + ".");
   });
 
   input.focus = () => reveal(control.problem);      // readForm викликає focus() на першому полі з помилкою
@@ -2817,6 +3033,7 @@ $("cancelBtn").addEventListener("click", leaveEditor);
 function onFieldEdit() {
   updateDirty();
   const status = $("editorStatus");
+  if (state.uploading && WAIT_STATUS.test(status.textContent)) return;
   if (status.classList.contains("error") || status.classList.contains("ok")) setStatus("editorStatus", "");
 }
 $("fields").addEventListener("input", onFieldEdit);
